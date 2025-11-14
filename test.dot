@@ -1,0 +1,10 @@
+digraph G {
+    rankdir=LR;
+    node [shape=box, style=rounded, color=lightblue, fontname="Arial"];
+
+    main -> init;
+    main -> compute;
+    compute -> math_core;
+    compute -> filter;
+    filter -> dsp_lib;
+}
