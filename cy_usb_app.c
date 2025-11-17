@@ -121,7 +121,7 @@ static cy_en_hbdma_mgr_status_t Cy_UVC_AppStart(cy_stc_usb_app_ctxt_t *pAppCtxt,
     }
 
     /* TODO: LAB2-3: Uncomment the below line to notify the FPGA to start sending the video stream. */
-#if 0
+#if 1
     Cy_UVC_StreamStartStop(DeviceIndex, START);
 #endif
 
@@ -1099,7 +1099,7 @@ Cy_USB_PrintFpsCb(TimerHandle_t xTimer)
 #else
 
         /* TODO: LAB3-3: Uncomment below code to enable FPS calculation and printing in AUTO DMA mode. */
-#if 0
+#if 1
         uint32_t numBuffersReceived = 0;
         cy_stc_usbd_app_msg_t xMsg;
         BaseType_t xHigherPriorityTaskWoken = pdFALSE;
@@ -1845,7 +1845,7 @@ Cy_USB_AppSetupEndpDmaParamsSs (cy_stc_usb_app_ctxt_t *pUsbApp,
                 dmaConfig.prodHdrSize  = 0;                         /* No header to be added by firmware. */
 
                 /* TODO: LAB3-2: Uncomment the below code to enable AUTO DMA channel. */
-#if 0
+#if 1
                 dmaConfig.eventEnable  = 1;                         /* Auto channel: Enable event signalling between sockets. */
                 dmaConfig.intrEnable   = 0;                         /* No interrupts required in this case. */
 #endif

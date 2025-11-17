@@ -37,7 +37,7 @@ extern "C" {
 
 /* Enable LVDS link loopback feature so that colorbar pattern is generated within FX20 device. */
 /* TODO: LAB2-1: Change LINK_LOOPBACK_EN to 0 to disable link loopback and use FPGA as LVDS transmitter. */
-#define LINK_LOOPBACK_EN                (1)
+#define LINK_LOOPBACK_EN                (0)
 
 #if LINK_LOOPBACK_EN
   #define LVDS_LB_EN              (1)           /* Enable link loopback configuration. */
@@ -48,7 +48,7 @@ extern "C" {
   #define FPGA_ENABLE             (1)           /* Enable FPGA initialization and configuration. */
 
   /* TODO: LAB3-1: Set FPGA_ADDS_HEADER to 1 to enable pre-addition of UVC header by FPGA. */
-  #define FPGA_ADDS_HEADER        (0)           /* Header is added by firmware. */
+  #define FPGA_ADDS_HEADER        (1)           /* Header is added by firmware. */
 
   #if FPGA_ADDS_HEADER
     /* TODO: LAB5-1: Set INMD_EN to 1 to enable INMD feature to add UVC header. */
