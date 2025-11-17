@@ -212,7 +212,7 @@ static void Cy_UVC_AppStop(cy_stc_usb_app_ctxt_t *pAppCtxt, cy_stc_usb_usbd_ctxt
 USB3_DESC_ATTRIBUTES uint8_t cy_uvc_probectrl_4K[CY_USB_UVC_MAX_PROBE_SETTING];
 uint8_t cy_uvc_probectrl_4K_[]= {
     /* TODO: LAB1-3: Uncomment the below code to add probe control structure for added resolution */
-#if 0
+#if 1
     0x00, 0x00,                                 /* bmHint : no hint */
     0x01,                                       /* Video format index: 1 */
     CY_USB_UVC_SS_4K_FRAME_INDEX,               /* Video frame index: 2 */
@@ -694,7 +694,7 @@ void Cy_UVC_AppGetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt)
                 break;
 
             /* TODO: LAB1-4: Uncomment below code to handle GET_CUR Requests for added resolution */
-#if 0
+#if 1
             case CY_USB_UVC_SS_4K_FRAME_INDEX:
                 retStatus = Cy_USB_USBD_SendEndp0Data(pAppCtxt->pUsbdCtxt,
                         (uint8_t *)cy_uvc_probectrl_4K, CY_USB_UVC_MAX_PROBE_SETTING);
@@ -796,7 +796,7 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
                     break;
 
                 /* TODO: LAB1-5: Uncomment below code to enable selection of 4K video resolution. */
-#if 0
+#if 1
                 case CY_USB_UVC_SS_4K_FRAME_INDEX:
                     memcpy(&cy_uvc_probectrl_4K[2], &cy_uvc_commitctrl[2], CY_USB_UVC_PROBE_CONTROL_UPDATE_SIZE);
                     cy_usb_full_buffer_no = CY_USB_FULL_BUFFER_NO_3840_2160;

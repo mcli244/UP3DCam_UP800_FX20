@@ -377,7 +377,7 @@ void Cy_LVDS_LVCMOS_Init (void)
      * FPGA will send the PHY and LINK training patterns to help initialize the LVDS link once this signal
      * is asserted.
      */
-#if 0
+#if 1
     Cy_LVDS_PhyGpioSet(LVDSSS_LVDS, LINK_READY_CTL_PORT, LINK_READY_CTL_PIN);
 #endif
 

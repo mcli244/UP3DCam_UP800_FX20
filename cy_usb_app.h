@@ -42,7 +42,7 @@ extern "C" {
    CY_USBD_USB_DEV_SS_GEN1, CY_USBD_USB_DEV_HS and CY_USBD_USB_DEV_FS.
  */
 /* TODO: LAB1-6: Change USB speed to USB Gen2 (CY_USBD_USB_DEV_SS_GEN2) */
-#define USB_CONN_TYPE                   (CY_USBD_USB_DEV_SS_GEN1)
+#define USB_CONN_TYPE                   (CY_USBD_USB_DEV_SS_GEN2)
 
 /*Audio Macros*/
 /* TODO: LAB4-1: Enable Audio (USB Audio Class Interface) */

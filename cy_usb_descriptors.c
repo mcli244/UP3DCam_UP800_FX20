@@ -32,7 +32,7 @@
 #include "cy_usb_app.h"
 
 /* TODO: LAB1-1: Change frame count to 2 to add 4K video resolution. */
-#define CY_UVC_FRAME_COUNT                    (1)
+#define CY_UVC_FRAME_COUNT                    (2)
 
 #define CY_USB_UVC_STREAM_DSCR_LEN            (0xE + 0x1B + (0x1E * CY_UVC_FRAME_COUNT))
 #define CY_USB_SS_CONFIG_DSCR_LEN               \
@@ -335,7 +335,7 @@ const uint8_t SuperSpeedConfigDescr[] = {
     CY_USB_DWORD_GET_BYTE3(FPS_65_NS),                  /* Desired frame interval in the unit of 100ns: 60 fps */
 
     /* TODO: LAB1-2: Uncomment below code to add 4K frame descriptor to the configuration. */
-#if 0
+#if 1
     /* Class specific Uncompressed VS frame descriptor - 2 (3840*2160) @30 fps */
     0x1E,                                               /* Descriptor size */
     0x24,                                               /* Descriptor type */
