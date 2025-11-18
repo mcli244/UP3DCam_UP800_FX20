@@ -293,6 +293,47 @@ uint8_t cy_uvc_probectrl_1080p_[]= {
     0x00, 0x00, 0x00, 0x00                      /* Framing and format information. */
 };
 
+/* 610*480 @120 fps */
+USB3_DESC_ATTRIBUTES uint8_t cy_uvc_probectrl_480p[CY_USB_UVC_MAX_PROBE_SETTING];
+uint8_t cy_uvc_probectrl_480p_[]= {
+    0x00, 0x00,                                 /* bmHint : no hint */
+    0x01,                                       /* Video format index: 1 */
+    CY_USB_UVC_SS_480P_FRAME_INDEX,            /* Video frame index: 1 */
+    CY_USB_DWORD_GET_BYTE0(83333),
+    CY_USB_DWORD_GET_BYTE1(83333),
+    CY_USB_DWORD_GET_BYTE2(83333),
+    CY_USB_DWORD_GET_BYTE3(83333),          /* Desired frame interval in the unit of 100ns: 60 fps */
+    0x00, 0x00,                                 /* Key frame rate in key frame/video frame units */
+    0x00, 0x00,                                 /* PFrame rate in PFrame / key frame units */
+    0x00, 0x00,                                 /* Compression quality control */
+    0x00, 0x00,                                 /* Window size for average bit rate*/
+    0x00, 0x00,                                 /* Internal video streaming i/f latency in ms */
+
+    /* Maximum video frame size in bytes: 1920*1080*2 */
+    CY_USB_DWORD_GET_BYTE0(640*480*16/8),
+    CY_USB_DWORD_GET_BYTE1(640*480*16/8),
+    CY_USB_DWORD_GET_BYTE2(640*480*16/8),
+    CY_USB_DWORD_GET_BYTE3(640*480*16/8),
+
+    /* No. of bytes device sends in a single payload. */
+#if (FPGA_ADDS_HEADER)
+    /* When FPGA adds the UVC header, a single header is provided for the entire frame. */
+    CY_USB_DWORD_GET_BYTE0(CY_USB_FULL_FRAME_SIZE_480P),
+    CY_USB_DWORD_GET_BYTE1(CY_USB_FULL_FRAME_SIZE_480P),
+    CY_USB_DWORD_GET_BYTE2(CY_USB_FULL_FRAME_SIZE_480P),
+    CY_USB_DWORD_GET_BYTE3(CY_USB_FULL_FRAME_SIZE_480P),
+#else
+    /* When firmware adds the UVC header, a 32 byte header is added in each DMA buffer. */
+    CY_USB_DWORD_GET_BYTE0(CY_USB_UVC_STREAM_BUF_SIZE),
+    CY_USB_DWORD_GET_BYTE1(CY_USB_UVC_STREAM_BUF_SIZE),
+    CY_USB_DWORD_GET_BYTE2(CY_USB_UVC_STREAM_BUF_SIZE),
+    CY_USB_DWORD_GET_BYTE3(CY_USB_UVC_STREAM_BUF_SIZE),
+#endif /* FPGA_ADDS_HEADER */
+
+    0x00, 0x60, 0xE3, 0x16,                     /* Device Clock */
+    0x00, 0x00, 0x00, 0x00                      /* Framing and format information. */
+};
+
 /* USBHS: 640*480  @15 fps */
 USB3_DESC_ATTRIBUTES uint8_t cy_uvc_probectrl_HS_VGA[CY_USB_UVC_MAX_PROBE_SETTING];
 uint8_t cy_uvc_probectrl_HS_VGA_[] = {
@@ -692,6 +733,11 @@ void Cy_UVC_AppGetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt)
                 retStatus = Cy_USB_USBD_SendEndp0Data(pAppCtxt->pUsbdCtxt,
                         (uint8_t *)cy_uvc_probectrl_1080p, CY_USB_UVC_MAX_PROBE_SETTING);
                 break;
+            
+            case CY_USB_UVC_SS_480P_FRAME_INDEX:
+                retStatus = Cy_USB_USBD_SendEndp0Data(pAppCtxt->pUsbdCtxt,
+                        (uint8_t *)cy_uvc_probectrl_480p, CY_USB_UVC_MAX_PROBE_SETTING);
+                break;
 
             /* TODO: LAB1-4: Uncomment below code to handle GET_CUR Requests for added resolution */
 #if 1
@@ -786,8 +832,17 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
         if (pAppCtxt->devSpeed > CY_USBD_USB_DEV_HS)
         {
             switch (cy_uvc_currentFrameIndex) {
+                case CY_USB_UVC_SS_480P_FRAME_INDEX:
+                    memcpy(&cy_uvc_probectrl_480p[2], &cy_uvc_commitctrl[2], CY_USB_UVC_PROBE_CONTROL_UPDATE_SIZE);
+                    cy_usb_full_buffer_no = CY_USB_FULL_BUFFER_NO_SS_640_480;
+                    cy_usb_colorbar_size = COLORBAR_BAND_COUNT_480P;
+                    cy_usb_no_bytes_last_buffer = CY_USB_NO_BYTE_LAST_BUFFER_SS_640_480;
+                    pAppCtxt->curFrameSize = CY_UVC_480P_FRAME_SIZE;
+                    LOG_COLOR("Video Resolution SS 640 x 480 \r\n");
+                    break;
+                
                 case CY_USB_UVC_SS_1080P_FRAME_INDEX:
-                    memcpy(&cy_uvc_probectrl_1080p[2], &cy_uvc_commitctrl[2], CY_USB_UVC_PROBE_CONTROL_UPDATE_SIZE);
+                    memcpy(&cy_uvc_probectrl_480p[2], &cy_uvc_commitctrl[2], CY_USB_UVC_PROBE_CONTROL_UPDATE_SIZE);
                     cy_usb_full_buffer_no = CY_USB_FULL_BUFFER_NO_1920_1080;
                     cy_usb_colorbar_size = COLORBAR_BAND_COUNT_1080P;
                     cy_usb_no_bytes_last_buffer = CY_USB_NO_BYTE_LAST_BUFFER_1920_1080;
@@ -889,6 +944,7 @@ void Cy_UVC_AppDeviceTaskHandler(void *pTaskParam)
         /*  All UVC control structures copied from flash to the HBW SRAM buffers */
     memcpy (cy_uvc_probectrl_4K, cy_uvc_probectrl_4K_, sizeof(cy_uvc_probectrl_4K_));
     memcpy (cy_uvc_probectrl_1080p, cy_uvc_probectrl_1080p_, sizeof(cy_uvc_probectrl_1080p_));
+    memcpy (cy_uvc_probectrl_480p, cy_uvc_probectrl_480p_, sizeof(cy_uvc_probectrl_480p_));
     memcpy (cy_uvc_probectrl_HS_VGA, cy_uvc_probectrl_HS_VGA_, sizeof(cy_uvc_probectrl_HS_VGA_));
     memcpy (cy_uvc_header, cy_uvc_header_, sizeof(cy_uvc_header_));
 

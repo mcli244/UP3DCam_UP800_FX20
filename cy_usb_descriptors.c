@@ -32,7 +32,7 @@
 #include "cy_usb_app.h"
 
 /* TODO: LAB1-1: Change frame count to 2 to add 4K video resolution. */
-#define CY_UVC_FRAME_COUNT                    (2)
+#define CY_UVC_FRAME_COUNT                    (3)
 
 #define CY_USB_UVC_STREAM_DSCR_LEN            (0xE + 0x1B + (0x1E * CY_UVC_FRAME_COUNT))
 #define CY_USB_SS_CONFIG_DSCR_LEN               \
@@ -301,6 +301,38 @@ const uint8_t SuperSpeedConfigDescr[] = {
     0x09,                                               /* Y dimension of the picture aspect ratio: 9 */
     0x00,                                               /* Interlace Flags: Progressive scanning, no interlace */
     0x00,                                               /* duplication of the video stream restriction: 0 - no restriction */
+
+    /* Class specific Uncompressed VS frame descriptor - 1 (640*480 p) @120 fps */
+    0x1E,                                               /* Descriptor size */
+    0x24,                                               /* Descriptor type */
+    0x05,                                               /* Subtype: uncompressed frame I/F */
+    CY_USB_UVC_SS_480P_FRAME_INDEX,                    /* Frame Descriptor Index */
+    0x00,                                               /* No still image capture supported */
+    CY_GET_LSB(CY_UVC_480P_WIDTH),
+    CY_GET_MSB(CY_UVC_480P_WIDTH),                     /* Width in pixels: 1920*/
+    CY_GET_LSB(CY_UVC_480P_HEIGHT),
+    CY_GET_MSB(CY_UVC_480P_HEIGHT),                    /* Height in pixels: 1080*/
+    CY_USB_DWORD_GET_BYTE0(CY_UVC_480P_BIT_RATE),
+    CY_USB_DWORD_GET_BYTE1(CY_UVC_480P_BIT_RATE),
+    CY_USB_DWORD_GET_BYTE2(CY_UVC_480P_BIT_RATE),
+    CY_USB_DWORD_GET_BYTE3(CY_UVC_480P_BIT_RATE),      /* Min bit rate bits/s - 1920*1080*16*60*/
+    CY_USB_DWORD_GET_BYTE0(CY_UVC_480P_BIT_RATE),
+    CY_USB_DWORD_GET_BYTE1(CY_UVC_480P_BIT_RATE),
+    CY_USB_DWORD_GET_BYTE2(CY_UVC_480P_BIT_RATE),
+    CY_USB_DWORD_GET_BYTE3(CY_UVC_480P_BIT_RATE),      /* Max bit rate bits/s */
+    CY_USB_DWORD_GET_BYTE0(CY_UVC_480P_FRAME_SIZE),
+    CY_USB_DWORD_GET_BYTE1(CY_UVC_480P_FRAME_SIZE),
+    CY_USB_DWORD_GET_BYTE2(CY_UVC_480P_FRAME_SIZE),
+    CY_USB_DWORD_GET_BYTE3(CY_UVC_480P_FRAME_SIZE),    /* Maximum frame size in bytes. */
+    CY_USB_DWORD_GET_BYTE0(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE1(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE2(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE3(FPS_120_NS),                  /* Desired frame interval in the unit of 100ns: 120 fps */
+    0x01,                                               /* Frame interval type : No of discrete intervals */
+    CY_USB_DWORD_GET_BYTE0(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE1(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE2(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE3(FPS_120_NS),                  /* Desired frame interval in the unit of 100ns: 60 fps */
 
     /* Class specific Uncompressed VS frame descriptor - 1 (1920*1080 p) @30 fps */
     0x1E,                                               /* Descriptor size */

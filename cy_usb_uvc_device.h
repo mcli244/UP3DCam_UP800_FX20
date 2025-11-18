@@ -132,12 +132,16 @@ extern "C" {
 #define CY_PIXEL_SIZE_BYTES                        (CY_PIXEL_SIZE_BITS/8)
 #define CY_USB_UVC_SS_4K_FRAME_INDEX               (2)
 #define CY_USB_UVC_SS_1080P_FRAME_INDEX            (1)
+#define CY_USB_UVC_SS_480P_FRAME_INDEX             (3)
 
 #define FPS_65                                     (65)
 #define FPS_65_NS                                  (153846)
 
 #define FPS_15                                     (15)
 #define FPS_15_NS                                  (666666)
+
+#define FPS_120                                    (120)
+#define FPS_120_NS                                 (83333)
 
 
 #define CY_UVC_4K_WIDTH                            (3840)
@@ -150,6 +154,10 @@ extern "C" {
 #define CY_UVC_1080P_FRAME_SIZE                    (CY_UVC_1080P_WIDTH * CY_UVC_1080P_HEIGHT * CY_PIXEL_SIZE_BYTES)
 #define CY_UVC_1080P_BIT_RATE                      ((uint16_t)(CY_UVC_1080P_FRAME_SIZE) * (uint8_t)(8) * (uint16_t)(FPS_65))
 
+#define CY_UVC_480P_WIDTH                         (640)
+#define CY_UVC_480P_HEIGHT                        (480)
+#define CY_UVC_480P_FRAME_SIZE                    (CY_UVC_480P_WIDTH * CY_UVC_480P_HEIGHT * CY_PIXEL_SIZE_BYTES)
+#define CY_UVC_480P_BIT_RATE                      ((uint16_t)(CY_UVC_480P_FRAME_SIZE) * (uint8_t)(8) * (uint16_t)(FPS_120))
 
 #define CY_USB_UVC_SS_VGA_FRAME_INDEX              (3)
 #define CY_UVC_VGA_WIDTH                           (640)
@@ -170,6 +178,9 @@ extern "C" {
 #else
 #define CY_USB_FULL_BUFFER_NO_640_480              (((CY_UVC_VGA_FRAME_SIZE)/(CY_USB_UVC_STREAM_BUF_SIZE_HS-CY_USB_UVC_MAX_HEADER)))
 #define CY_USB_NO_BYTE_LAST_BUFFER_640_480         (uint16_t)((CY_UVC_VGA_WIDTH * CY_UVC_VGA_HEIGHT * CY_PIXEL_SIZE_BYTES) - ((CY_USB_UVC_STREAM_BUF_SIZE_HS-CY_USB_UVC_MAX_HEADER)*CY_USB_FULL_BUFFER_NO_640_480))
+
+#define CY_USB_FULL_BUFFER_NO_SS_640_480            (((CY_UVC_480P_FRAME_SIZE)/(CY_USB_UVC_STREAM_BUF_SIZE-CY_USB_UVC_MAX_HEADER)))
+#define CY_USB_NO_BYTE_LAST_BUFFER_SS_640_480       (uint16_t)((CY_UVC_480P_WIDTH*CY_UVC_480P_HEIGHT*CY_PIXEL_SIZE_BYTES) - ((CY_USB_UVC_STREAM_BUF_SIZE-CY_USB_UVC_MAX_HEADER)*CY_USB_FULL_BUFFER_NO_SS_640_480))
 
 #define CY_USB_FULL_BUFFER_NO_1920_1080             (((CY_UVC_1080P_FRAME_SIZE)/(CY_USB_UVC_STREAM_BUF_SIZE-CY_USB_UVC_MAX_HEADER)))
 #define CY_USB_NO_BYTE_LAST_BUFFER_1920_1080        (uint16_t)((CY_UVC_1080P_WIDTH*CY_UVC_1080P_HEIGHT*CY_PIXEL_SIZE_BYTES) - ((CY_USB_UVC_STREAM_BUF_SIZE-CY_USB_UVC_MAX_HEADER)*CY_USB_FULL_BUFFER_NO_1920_1080))
@@ -194,7 +205,7 @@ extern "C" {
 #define CY_USB_FULL_FRAME_SIZE_4K                   ((CY_UVC_4K_FRAME_SIZE) + CY_USB_UVC_MAX_HEADER)
 #define CY_USB_FULL_FRAME_SIZE_1080P                ((CY_UVC_1080P_FRAME_SIZE) + CY_USB_UVC_MAX_HEADER)
 #define CY_USB_FULL_FRAME_SIZE_VGA                  ((CY_UVC_VGA_FRAME_SIZE) + CY_USB_UVC_MAX_HEADER)
-
+#define CY_USB_FULL_FRAME_SIZE_480P                 ((CY_UVC_480P_FRAME_SIZE) + CY_USB_UVC_MAX_HEADER)
 
 
 #if defined(__cplusplus)
