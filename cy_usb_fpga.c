@@ -169,7 +169,7 @@ uint32_t Cy_UVC_SetVideoResolution (uint8_t format_index, uint8_t resolution_ind
                 break;
             case CY_USB_UVC_SS_480P_FRAME_INDEX:    // 
                 /*I2C sensor reg writes can be added here*/
-                status = Cy_UVC_SendResolution (480,  640, 120, device_offset);
+                status = Cy_UVC_SendResolution (CY_UVC_480P_WIDTH,  CY_UVC_480P_HEIGHT, FPS_120, device_offset);
                 Cy_SysLib_DelayUs (1000);
                 break;
 

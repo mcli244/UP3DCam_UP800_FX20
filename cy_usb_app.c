@@ -299,10 +299,10 @@ uint8_t cy_uvc_probectrl_480p_[]= {
     0x00, 0x00,                                 /* bmHint : no hint */
     0x01,                                       /* Video format index: 1 */
     CY_USB_UVC_SS_480P_FRAME_INDEX,            /* Video frame index: 1 */
-    CY_USB_DWORD_GET_BYTE0(83333),
-    CY_USB_DWORD_GET_BYTE1(83333),
-    CY_USB_DWORD_GET_BYTE2(83333),
-    CY_USB_DWORD_GET_BYTE3(83333),          /* Desired frame interval in the unit of 100ns: 60 fps */
+    CY_USB_DWORD_GET_BYTE0(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE1(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE2(FPS_120_NS),
+    CY_USB_DWORD_GET_BYTE3(FPS_120_NS),          /* Desired frame interval in the unit of 100ns: 60 fps */
     0x00, 0x00,                                 /* Key frame rate in key frame/video frame units */
     0x00, 0x00,                                 /* PFrame rate in PFrame / key frame units */
     0x00, 0x00,                                 /* Compression quality control */
@@ -310,10 +310,10 @@ uint8_t cy_uvc_probectrl_480p_[]= {
     0x00, 0x00,                                 /* Internal video streaming i/f latency in ms */
 
     /* Maximum video frame size in bytes: 1920*1080*2 */
-    CY_USB_DWORD_GET_BYTE0(640*480*16/8),
-    CY_USB_DWORD_GET_BYTE1(640*480*16/8),
-    CY_USB_DWORD_GET_BYTE2(640*480*16/8),
-    CY_USB_DWORD_GET_BYTE3(640*480*16/8),
+    CY_USB_DWORD_GET_BYTE0(CY_UVC_VGA_FRAME_SIZE),
+    CY_USB_DWORD_GET_BYTE1(CY_UVC_VGA_FRAME_SIZE),
+    CY_USB_DWORD_GET_BYTE2(CY_UVC_VGA_FRAME_SIZE),
+    CY_USB_DWORD_GET_BYTE3(CY_UVC_VGA_FRAME_SIZE),
 
     /* No. of bytes device sends in a single payload. */
 #if (FPGA_ADDS_HEADER)
@@ -842,7 +842,7 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
                     break;
                 
                 case CY_USB_UVC_SS_1080P_FRAME_INDEX:
-                    memcpy(&cy_uvc_probectrl_480p[2], &cy_uvc_commitctrl[2], CY_USB_UVC_PROBE_CONTROL_UPDATE_SIZE);
+                    memcpy(&cy_uvc_probectrl_1080p[2], &cy_uvc_commitctrl[2], CY_USB_UVC_PROBE_CONTROL_UPDATE_SIZE);
                     cy_usb_full_buffer_no = CY_USB_FULL_BUFFER_NO_1920_1080;
                     cy_usb_colorbar_size = COLORBAR_BAND_COUNT_1080P;
                     cy_usb_no_bytes_last_buffer = CY_USB_NO_BYTE_LAST_BUFFER_1920_1080;
