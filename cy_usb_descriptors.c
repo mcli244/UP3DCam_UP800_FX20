@@ -61,9 +61,9 @@ const uint8_t Usb3DeviceDscr[] = {
     //0xAB,0xAB,                      /* Vendor ID */
     //0x01,0x00,                      /* Product ID */
     0x00,0x00,                      /* Device release number */
-    0x00,                           /* Manufacture string index */
-    0x00,                           /* Product string index */
-    0x00,                           /* Serial number string index */
+    0x01,                           /* Manufacture string index */
+    0x02,                           /* Product string index */
+    0x03,                           /* Serial number string index */
     0x01                            /* Number of configurations */
 };
 
@@ -636,36 +636,45 @@ const uint8_t LangStringDescr[] = {
 USB3_DESC_ATTRIBUTES uint8_t CyFxUSBManufactureDscr[32];
 
 const uint8_t MfgStringDescr[] = {
-    0x12,        /* Descriptor size */
+    0x0A,        /* Descriptor size */
     0x03,        /* Device descriptor type */
-    'I',0x00,
-    'n',0x00,
-    'f',0x00,
-    'i',0x00,
-    'n',0x00,
-    'e',0x00,
-    'o',0x00,
-    'n',0x00
+    'U',0x00,
+    'P',0x00,
+    '3',0x00,
+    'D',0x00
 };
 
 /* Standard product string descriptor */
 USB3_DESC_ATTRIBUTES uint8_t CyFxUSBProductDscr[32];
 
 const uint8_t ProdStringDescr[] = {
-    0x18,        /* Descriptor Size */
+    0x0C,        /* Descriptor Size */
     0x03,        /* Device descriptor type */
-    'F',0x00,
-    'X',0x00,
-    '-',0x00,
     'U',0x00,
-    'V',0x00,
-    'C',0x00,
-    '-',0x00,
-    'D',0x00,
-    'E',0x00,
-    'M',0x00,
-    'O',0x00
+    'P',0x00,
+    '8',0x00,
+    '0',0x00,
+    '0',0x00,
 };
+
+/* Standard product string descriptor */
+USB3_DESC_ATTRIBUTES uint8_t CyFxUSBSerialDscr[32];
+
+const uint8_t SerialDscr[] = {
+    0x16,        /* Descriptor Size */
+    0x03,        /* Device descriptor type */
+    '0',0x00,
+    '1',0x00,
+    '2',0x00,
+    '3',0x00,
+    '4',0x00,
+    '5',0x00,
+    '6',0x00,
+    '7',0x00,
+    '8',0x00,
+    '9',0x00
+};
+
 
 
 /* FS Not Supported string descriptor */
@@ -752,6 +761,7 @@ void CopyDescriptorsToHBRam (void)
     memcpy (CyFxUSBStringLangIDDscr, LangStringDescr, sizeof(LangStringDescr));
     memcpy (CyFxUSBManufactureDscr, MfgStringDescr, sizeof(MfgStringDescr));
     memcpy (CyFxUSBProductDscr, ProdStringDescr, sizeof(ProdStringDescr));
+    memcpy (CyFxUSBSerialDscr, SerialDscr, sizeof(SerialDscr));
     memcpy (CyFxUSBFSDscr, FullSpeedStringDescr, sizeof(FullSpeedStringDescr));
 }
 
@@ -778,6 +788,7 @@ void CyApp_RegisterUsbDescriptors(cy_stc_usb_app_ctxt_t *pAppCtxt, cy_en_usb_spe
             Cy_USBD_SetDscr(pAppCtxt->pUsbdCtxt, CY_USB_SET_STRING_DSCR, 0, (uint8_t *)CyFxUSBStringLangIDDscr);
             Cy_USBD_SetDscr(pAppCtxt->pUsbdCtxt, CY_USB_SET_STRING_DSCR, 1, (uint8_t *)CyFxUSBManufactureDscr);
             Cy_USBD_SetDscr(pAppCtxt->pUsbdCtxt, CY_USB_SET_STRING_DSCR, 2, (uint8_t *)CyFxUSBProductDscr);
+            Cy_USBD_SetDscr(pAppCtxt->pUsbdCtxt, CY_USB_SET_STRING_DSCR, 3, (uint8_t *)CyFxUSBSerialDscr);
             Cy_USBD_SetDscr(pAppCtxt->pUsbdCtxt, CY_USB_SET_DEVICE_QUAL_DSCR, 0, (uint8_t *)CyFxUSBDeviceQualDscr);
             if (usbSpeed >= CY_USBD_USB_DEV_SS_GEN2) {
                 Cy_USBD_SetDscr(pAppCtxt->pUsbdCtxt, CY_USB_SET_SS_BOS_DSCR, 0, (uint8_t *)CyFxBOSDscr_Gen2);

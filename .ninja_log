@@ -217,3 +217,9 @@
 60	987	7853204429499944	D:/workspace/project/up800/fx20_ctw_labs/FX-UVC-DEMO/build/Release/local/cy_usb_app.o	9e5b6d4816e68b34
 41	613	7853204751061955	D:/workspace/project/up800/fx20_ctw_labs/FX-UVC-DEMO/build/Release/local/main.o	6000bcdf5f817b2f
 613	1158	7853204756792588	build/APP_KIT_FX20_FMC_001/Release/mtb-example-fx-uvc-demo.elf	f39679926f568b74
+40	565	7853217087164370	D:/workspace/project/up800/fx20_ctw_labs/FX-UVC-DEMO/build/Release/local/cy_usb_descriptors.o	33db87f1f419f389
+566	918	7853217092411780	build/APP_KIT_FX20_FMC_001/Release/mtb-example-fx-uvc-demo.elf	f39679926f568b74
+39	497	7853226350661919	D:/workspace/project/up800/fx20_ctw_labs/FX-UVC-DEMO/build/Release/local/cy_usb_descriptors.o	33db87f1f419f389
+497	855	7853226355233473	build/APP_KIT_FX20_FMC_001/Release/mtb-example-fx-uvc-demo.elf	f39679926f568b74
+40	474	7853229128981738	D:/workspace/project/up800/fx20_ctw_labs/FX-UVC-DEMO/build/Release/local/cy_usb_descriptors.o	33db87f1f419f389
+474	811	7853229133318654	build/APP_KIT_FX20_FMC_001/Release/mtb-example-fx-uvc-demo.elf	f39679926f568b74
