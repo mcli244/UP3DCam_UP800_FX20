@@ -75,7 +75,7 @@ cy_stc_lvds_context_t lvdsContext;
 /* Select SCB interface used for UART based logging. */
 #define LOGGING_SCB             (SCB1)
 #define LOGGING_SCB_IDX         (1)
-#define DEBUG_LEVEL             (3u)
+#define DEBUG_LEVEL             (4u)
 
 #if DEBUG_INFRA_EN
 /* Debug log related initialization */

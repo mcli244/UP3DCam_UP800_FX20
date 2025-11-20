@@ -47,23 +47,22 @@
 /* Standard device descriptor for USB 3.2 */
 USB3_DESC_ATTRIBUTES uint8_t CyFxUSB30DeviceDscr[18];
 
+#define CY_U3P_USB_DEVICE_DESCR           (0x01)
 const uint8_t Usb3DeviceDscr[] = {
-    0x12,                           /* Descriptor size */
-    0x01,                           /* Device descriptor type */
-    0x20,0x03,                      /* USB 3.2 */
-    0xEF,                           /* Device class: Miscellaneous. */
-    0x02,                           /* Device Sub-class: Interface Association Descriptor. */
-    0x01,                           /* Device protocol: Interface Association Descriptor. */
-    0x09,                           /* Maxpacket size for EP0 : 2^9 */
+    0x12,                           /* Descriptor Size */
+    CY_U3P_USB_DEVICE_DESCR,        /* Device Descriptor Type */
+    0x10,0x03,                      /* USB 3.10 */
+    0xEF,                           /* Device Class */
+    0x02,                           /* Device Sub-class */
+    0x01,                           /* Device protocol */
+    0x09,                           /* Maxpacket size for EP0 : 2^9 Bytes */
     0xB4,0x04,                      /* Vendor ID */
-#if STEREO_ENABLE
-    0x22,0x44,                      /* Product ID */
-#else
-	0x22,0x42,                      /* Product ID */
-#endif
-	0x00,0x00,                      /* Device release number */
-    0x01,                           /* Manufacture string index */
-    0x02,                           /* Product string index */
+    0xF1,0x00,                      /* Product ID */
+    //0xAB,0xAB,                      /* Vendor ID */
+    //0x01,0x00,                      /* Product ID */
+    0x00,0x00,                      /* Device release number */
+    0x00,                           /* Manufacture string index */
+    0x00,                           /* Product string index */
     0x00,                           /* Serial number string index */
     0x01                            /* Number of configurations */
 };
@@ -95,33 +94,32 @@ const uint8_t Usb2DeviceDscr[] = {
 /* Binary device object store descriptor */
 USB3_DESC_ATTRIBUTES uint8_t CyFxUSBBOSDscr[64];
 
+#define CY_U3P_BOS_DESCR                 (0x0F)
+#define CY_U3P_DEVICE_CAPB_DESCR         (0x10)
+#define CY_U3P_USB2_EXTN_CAPB_TYPE       (0x02)
+#define CY_U3P_SS_USB_CAPB_TYPE          (0x03)
+
 const uint8_t BosDescriptor[] = {
     0x05,                           /* Descriptor size */
-    0x0F,                           /* Device descriptor type */
+    CY_U3P_BOS_DESCR,               /* Device descriptor type */
     0x16,0x00,                      /* Length of this descriptor and all sub descriptors */
     0x02,                           /* Number of device capability descriptors */
 
-    /* USB 2.0 Extension */
+    /* USB 2.0 extension */
     0x07,                           /* Descriptor size */
-    0x10,                           /* Device capability type descriptor */
-    0x02,                           /* USB 2.0 extension capability type */
-    0x1E,0x64,0x00,0x00,            /* Supported device level features: LPM support, BESL supported,
-                                       Baseline BESL=400 us, Deep BESL=1000 us. */
+    CY_U3P_DEVICE_CAPB_DESCR,       /* Device capability type descriptor */
+    CY_U3P_USB2_EXTN_CAPB_TYPE,     /* USB 2.0 extension capability type */
+    0x02,0x00,0x00,0x00,            /* Supported device level features: LPM support  */
 
-    /* SuperSpeed Device Capability */
+    /* SuperSpeed device capability */
     0x0A,                           /* Descriptor size */
-    0x10,                           /* Device capability type descriptor */
-    0x03,                           /* SuperSpeed device capability type */
+    CY_U3P_DEVICE_CAPB_DESCR,       /* Device capability type descriptor */
+    CY_U3P_SS_USB_CAPB_TYPE,        /* SuperSpeed device capability type */
     0x00,                           /* Supported device level features  */
-    0x0C,0x00,                      /* Speeds supported by the device : SS and HS */
+    0x0E,0x00,                      /* Speeds supported by the device : SS, HS and FS */
     0x03,                           /* Functionality support */
-    0x00,                           /* U1 device exit latency */
-    0x00,0x00,                      /* U2 device exit latency */
-
-    /* PTM device capability*/
-    0x03,                           /* Descriptor size */
-    0x10,                           /* Device capability type descriptor */
-    0x0B                            /* Precision Time Measurement (PTM) Capability Descriptor */
+    0x00,                           /* U1 Device Exit latency */
+    0x00,0x00                       /* U2 Device Exit latency */
 };
 
 /* Standard device qualifier descriptor */
@@ -142,410 +140,140 @@ const uint8_t DeviceQualDescriptor[] = {
 /* Standard super speed configuration descriptor */
 USB3_DESC_ATTRIBUTES uint8_t CyFxUSBSSConfigDscr[512];
 
+#define CY_U3P_USB_CONFIG_DESCR            (0x02)
+#define CY_U3P_USB_INTRFC_DESCR            (0x04)
+#define CY_U3P_USB_ENDPNT_DESCR            (0x05)
+#define CY_U3P_SS_EP_COMPN_DESCR           (0x30)
+
+#define CY_U3P_USB_EP_BULK                 (0x02)
+#define CY_FX_EP_IN_TYPE                   (0x80)  /* IN endpoint */
+#define CY_FX_EP_DEBUG_CMD_SOCKET       0x04    /* USB Producer socket 4 is used as the debug command pipe. */
+#define CY_FX_EP_DEBUG_RSP_SOCKET       0x04    /* USB Consumer socket 4 is used as the debug response pipe. */
+#define CY_FX_EP_DEBUG_CMD              (CY_FX_EP_DEBUG_CMD_SOCKET)                             /* EP 4 OUT */
+#define CY_FX_EP_DEBUG_RSP              (CY_FX_EP_DEBUG_RSP_SOCKET | CY_FX_EP_IN_TYPE)          /* EP 4 IN */
+
+#define CY_FX_EP_FPGA    /* 升级fpga端点 */
+#define CY_FX_EP_FPGA_UPGRADE           (0x05)                             						/* EP 5 OUT */
+#define CY_FX_EP_FPGA_UPGRADE_RSP       (0x05 | CY_FX_EP_IN_TYPE)          						/* EP 5 IN */
+
 const uint8_t SuperSpeedConfigDescr[] = {
     /* Configuration descriptor */
-    0x09,                                               /* Descriptor size */
-    0x02,                                               /* Configuration descriptor type */
-    CY_GET_LSB(CY_USB_SS_CONFIG_DSCR_LEN),
-    CY_GET_MSB(CY_USB_SS_CONFIG_DSCR_LEN),              /* Config descr Len */
-	CY_NUM_INTERFACES,                                               /* Number of interfaces: 2 */
-    0x01,                                               /* Configuration number */
-    0x00,                                               /* Configuration string index */
-    0x80,                                               /* Config characteristics - Bus powered */
-    0x32,                                               /* Max power consumption of device (in 8mA unit) : 400mA */
+    0x09,                           /* Descriptor size */
+    CY_U3P_USB_CONFIG_DESCR,        /* Configuration descriptor type */
+#ifdef CY_FX_EP_FPGA
+    0x53,0x00,                      /* Length of this descriptor and all sub descriptors */
+#else
+    0x39, 0x00,
+#endif
+    0x01,                           /* Number of interfaces */
+    0x01,                           /* Configuration number */
+    0x00,                           /* COnfiguration string index */
+    0x80,                           /* Config characteristics - Bus powered */
+    0x32,                           /* Max power consumption of device (in 8mA unit) : 400mA */
 
-    /* Interface association descriptor */
-    0x08,                                               /* Descriptor size */
-    0x0B,                                               /* Interface association descr type */
-    UVC_CONTROL_INTF_NUM,                               /* I/f number of first VideoControl i/f */
-    0x02,                                               /* Number of video i/f */
-    0x0E,                                               /* CC_VIDEO : Video i/f class code */
-    0x03,                                               /* SC_VIDEO_INTERFACE_COLLECTION : Subclass code */
-    0x00,                                               /* Protocol : Not used */
-    0x00,                                               /* String desc index for interface */
+    /* Interface Association Descriptor */
+//    0x08,                           /* Descriptor Size */
+//    CY_FX_INTF_ASSN_DSCR_TYPE,      /* Interface Association Descr Type: 11 */
+//    0x00,                           /* I/f number of first VideoControl i/f */
+//    0x01,                           /* Number of Video i/f */
+//    0xEF,                           /* CC_VIDEO : Video i/f class code */
+//    0x05,                           /* SC_VIDEO_INTERFACE_COLLECTION : Subclass code */
+//    0x00,                           /* Protocol : Not used */
+//    0x00,                           /* String desc index for interface */
 
-    /* Standard video control interface descriptor */
-    0x09,                                               /* Descriptor size */
-    0x04,                                               /* Interface descriptor type */
-    UVC_CONTROL_INTF_NUM,                               /* Interface number */
-    0x00,                                               /* Alternate setting number */
-    0x01,                                               /* Number of end points */
-    0x0E,                                               /* CC_VIDEO : Interface class */
-    0x01,                                               /* CC_VIDEOCONTROL : Interface sub class */
-    0x00,                                               /* Interface protocol code */
-    0x00,                                               /* Interface descriptor string index */
+    /* Interface descriptor */
+    0x09,                           /* Descriptor size */
+    CY_U3P_USB_INTRFC_DESCR,        /* Interface Descriptor type */
+    0x00,                           /* Interface number */
+    0x00,                           /* Alternate setting number */
+#ifdef CY_FX_EP_FPGA
+    0x05,                           /* Number of end points */
+#else
+    0x03,
+#endif
+    0xEF,                           /* Interface class */
+    0x05,                           /* Interface sub class */
+    0x00,                           /* Interface protocol code */
+    0x00,                           /* Interface descriptor string index */
 
-    /* Class specific VC interface header descriptor */
-    0x0D,                                               /* Descriptor size */
-    0x24,                                               /* Class specific i/f header descriptor type */
-    0x01,                                               /* Descriptor sub type : VC_HEADER */
-    0x10,0x01,                                          /* Revision of class spec : 1.1 */
-    0x51,0x00,                                          /* Total size of class specific descriptors (till output terminal) */
-    0x00,0x6C,0xDC,0x02,                                /* Clock frequency : 48MHz */
-    0x01,                                               /* Number of streaming interfaces */
-    0x01,                                               /* Video streaming i/f 1 belongs to VC i/f */
+    /* Endpoint descriptor for consumer EP */
+   0x07,                           /* Descriptor size */
+   CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
+   0x83,              				/* Endpoint address and description */
+   CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
+   0x00,0x04,                      /* Max packet size = 1024 bytes */
+   0x00,                           /* Servicing interval for data transfers : 0 for Bulk */
 
-    /* Input (camera) terminal descriptor */
-    0x12,                                               /* Descriptor size */
-    0x24,                                               /* Class specific interface desc type */
-    0x02,                                               /* Input Terminal Descriptor type */
-    0x01,                                               /* ID of this terminal */
-    0x01,0x02,                                          /* Camera terminal type */
-    0x00,                                               /* No association terminal */
-    0x00,                                               /* String desc index : Not used */
-    0x00,0x00,                                          /* No optical zoom supported */
-    0x00,0x00,                                          /* No optical zoom supported */
-    0x00,0x00,                                          /* No optical zoom supported */
-    0x03,                                               /* Size of controls field for this terminal : 3 bytes */
-    0x00,0x00,0x00,                                     /* No controls supported */
+   /* Super speed endpoint companion descriptor for consumer EP */
+   0x06,                           /* Descriptor size */
+   CY_U3P_SS_EP_COMPN_DESCR,       /* SS endpoint companion descriptor type */
+   15,								/* Max no. of packets in a burst : 0: burst 1 packet at a time */
+   0x00,                           /* Max streams for bulk EP = 0 (No streams) */
+   0x00,0x00,                      /* Service interval for the EP : 0 for bulk */
 
-    /* Processing unit descriptor */
-    0x0D,                                               /* Descriptor size */
-    0x24,                                               /* Class specific interface desc type */
-    0x05,                                               /* Processing unit descriptor type */
-    0x02,                                               /* ID of this terminal */
-    0x01,                                               /* Source ID : 1 : connected to input terminal */
-    0x00,0x40,                                          /* Digital multiplier */
-    0x03,                                               /* Size of controls field for this terminal : 3 bytes */
-    0x00,0x00,0x00,                                     /* No controls supported */
-    0x00,                                               /* String desc index : Not used */
-    0x00,                                               /* No analog mode support. */
+   /* Endpoint descriptor for producer EP */
+   	0x07,                           /* Descriptor size */
+   	CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
+   	CY_FX_EP_DEBUG_CMD,             /* Endpoint address and description */
+   	CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
+   	0x00,0x04,                      /* Max packet size = 1024 bytes */
+   	0x00,                           /* Servicing interval for data transfers : 0 for bulk */
 
-    /* Extension unit descriptor */
-    0x1C,                                               /* Descriptor size */
-    0x24,                                               /* Class specific interface desc type */
-    0x06,                                               /* Extension unit descriptor type */
-    0x03,                                               /* ID of this terminal */
-    0xFF,0xFF,0xFF,0xFF,                                /* 16 byte GUID */
-    0xFF,0xFF,0xFF,0xFF,
-    0xFF,0xFF,0xFF,0xFF,
-    0xFF,0xFF,0xFF,0xFF,
-    0x00,                                               /* Number of controls in this terminal */
-    0x01,                                               /* Number of input pins in this terminal */
-    0x02,                                               /* Source ID : 2 : connected to proc unit */
-    0x03,                                               /* Size of controls field for this terminal : 3 bytes */
-    0x00,0x00,0x00,                                     /* No controls supported */
-    0x00,                                               /* String desc index : Not used */
+   	/* Super speed endpoint companion descriptor for producer EP */
+   	0x06,                           /* Descriptor size */
+   	CY_U3P_SS_EP_COMPN_DESCR,       /* SS endpoint companion descriptor type */
+   	0,                              /* No burst support. */
+   	0x00,                           /* Max streams for bulk EP = 0 (No streams) */
+   	0x00,0x00,                      /* Service interval for the EP : 0 for bulk */
 
-    /* Output terminal descriptor */
-    0x09,                                               /* Descriptor size */
-    0x24,                                               /* Class specific interface desc type */
-    0x03,                                               /* Output terminal descriptor type */
-    0x04,                                               /* ID of this terminal */
-    0x01,0x01,                                          /* USB streaming terminal type */
-    0x00,                                               /* No association terminal */
-    0x03,                                               /* Source ID : 3 : Connected to extn Unit */
-    0x00,                                               /* String desc index : Not used */
+   	/* Endpoint descriptor for consumer EP */
+   	0x07,                           /* Descriptor size */
+   	CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
+   	CY_FX_EP_DEBUG_RSP,             /* Endpoint address and description */
+   	CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
+   	0x00,0x04,                      /* Max packet size = 1024 bytes */
+   	0x00,                           /* Servicing interval for data transfers : 0 for Bulk */
 
-    /* Video control status interrupt endpoint descriptor */
-    0x07,                                               /* Descriptor size */
-    0x05,                                               /* Endpoint descriptor type */
-    0x80 | UVC_CONTROL_ENDPOINT,                        /* Endpoint address and description */
-    0x03,                                               /* Interrupt end point type */
-    0x40,0x00,                                          /* Max packet size = 64 bytes */
-    0x01,                                               /* Servicing interval */
+   	/* Super speed endpoint companion descriptor for consumer EP */
+   	0x06,                           /* Descriptor size */
+   	CY_U3P_SS_EP_COMPN_DESCR,       /* SS endpoint companion descriptor type */
+   	0,                              /* No burst support. */
+   	0x00,                           /* Max streams for bulk EP = 0 (No streams) */
+   	0x00,0x00                   /* Service interval for the EP : 0 for bulk */
 
-    /* Super speed endpoint companion descriptor */
-    0x06,                                               /* Descriptor size */
-    0x30,                                               /* SS endpoint companion descriptor type */
-    0x00,                                               /* Max no. of packets in a Burst : 1 */
-    0x00,                                               /* Mult.: Max number of packets : 1 */
-    0x40,0x00,                                          /* Bytes per interval : 64 */
+#ifdef CY_FX_EP_FPGA
+// 20240911 add
+	/* Endpoint descriptor for producer EP */
+	,0x07,                           /* Descriptor size */
+	CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
+	CY_FX_EP_FPGA_UPGRADE,             /* Endpoint address and description */
+	CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
+	0x00,0x04,                      /* Max packet size = 1024 bytes */
+	0x00,                           /* Servicing interval for data transfers : 0 for bulk */
 
-    /* Class specific interrupt endpoint descriptor */
-    0x05,                                               /* Descriptor size */
-    0x25,                                               /* Class specific endpoint descriptor type */
-    0x03,                                               /* End point sub type */
-    0x40,0x00,                                          /* Max packet size = 64 */
+	/* Super speed endpoint companion descriptor for producer EP */
+	0x06,                           /* Descriptor size */
+	CY_U3P_SS_EP_COMPN_DESCR,       /* SS endpoint companion descriptor type */
+	0,                              /* No burst support. */
+	0x00,                           /* Max streams for bulk EP = 0 (No streams) */
+	0x00,0x00,                      /* Service interval for the EP : 0 for bulk */
 
-    /* Standard video streaming interface descriptor (Alternate setting 0) */
-    0x09,                                               /* Descriptor size */
-    0x04,                                               /* Interface descriptor type */
-    UVC_STREAM_INTF_NUM,                                /* Interface number */
-    0x00,                                               /* Alternate setting number */
-    0x01,                                               /* Number of end points : One bulk */
-    0x0E,                                               /* Interface class : CC_VIDEO */
-    0x02,                                               /* Interface sub class : CC_VIDEOSTREAMING */
-    0x00,                                               /* Interface protocol code : Undefined */
-    0x00,                                               /* Interface descriptor string index */
+	/* Endpoint descriptor for consumer EP */
+	0x07,                           /* Descriptor size */
+	CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
+	CY_FX_EP_FPGA_UPGRADE_RSP,             /* Endpoint address and description */
+	CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
+	0x00,0x04,                      /* Max packet size = 1024 bytes */
+	0x00,                           /* Servicing interval for data transfers : 0 for Bulk */
 
-    /* Class-specific video streaming input header descriptor */
-    0x0E,                                               /* Descriptor size */
-    0x24,                                               /* Class-specific VS i/f Type */
-    0x01,                                               /* Descriptor subtype : input header */
-    0x01,                                               /* 1 format descriptor follows */
-    CY_GET_LSB(CY_USB_UVC_STREAM_DSCR_LEN),
-    CY_GET_MSB(CY_USB_UVC_STREAM_DSCR_LEN),             /* Total size of class specific VS descr */
-    0x80 | UVC_STREAM_ENDPOINT,                         /* EP address for BULK video data */
-    0x00,                                               /* No dynamic format change supported */
-    0x04,                                               /* Output terminal ID : 4 */
-    0x00,                                               /* No still image capture support. */
-    0x00,                                               /* No hardware trigger support. */
-    0x00,                                               /* Hardware to initiate still image capture */
-    0x01,                                               /* Size of controls field : 1 byte */
-    0x00,                                               /* D2 : Compression quality supported */
-
-    /* Class specific Uncompressed VS format descriptor */
-    0x1B,                                               /* Descriptor size */
-    0x24,                                               /* Class-specific VS i/f type */
-    0x04,                                               /* Descriptor subtype : VS_FORMAT_Uncompressed */
-    0x01,                                               /* Format descriptor index */
-    CY_UVC_FRAME_COUNT,                                 /* Number of frame descriptors followed  */
-    0x59,0x55,0x59,0x32,                                /* GUID used to identify streaming-encoding format: YUY2  */
-    0x00,0x00,0x10,0x00,
-    0x80,0x00,0x00,0xAA,
-    0x00,0x38,0x9B,0x71,
-    CY_PIXEL_SIZE_BITS,                                 /* Number of bits per pixel: 16 */
-    CY_UVC_FRAME_COUNT,                                 /* Optimum Frame Index for this stream. */
-    0x10,                                               /* X dimension of the picture aspect ratio: 16 */
-    0x09,                                               /* Y dimension of the picture aspect ratio: 9 */
-    0x00,                                               /* Interlace Flags: Progressive scanning, no interlace */
-    0x00,                                               /* duplication of the video stream restriction: 0 - no restriction */
-
-    /* Class specific Uncompressed VS frame descriptor - 1 (640*480 p) @120 fps */
-    0x1E,                                               /* Descriptor size */
-    0x24,                                               /* Descriptor type */
-    0x05,                                               /* Subtype: uncompressed frame I/F */
-    CY_USB_UVC_SS_480P_FRAME_INDEX,                    /* Frame Descriptor Index */
-    0x00,                                               /* No still image capture supported */
-    CY_GET_LSB(CY_UVC_480P_WIDTH),
-    CY_GET_MSB(CY_UVC_480P_WIDTH),                     /* Width in pixels: 1920*/
-    CY_GET_LSB(CY_UVC_480P_HEIGHT),
-    CY_GET_MSB(CY_UVC_480P_HEIGHT),                    /* Height in pixels: 1080*/
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_480P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_480P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_480P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_480P_BIT_RATE),      /* Min bit rate bits/s - 1920*1080*16*60*/
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_480P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_480P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_480P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_480P_BIT_RATE),      /* Max bit rate bits/s */
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_480P_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_480P_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_480P_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_480P_FRAME_SIZE),    /* Maximum frame size in bytes. */
-    CY_USB_DWORD_GET_BYTE0(FPS_120_NS),
-    CY_USB_DWORD_GET_BYTE1(FPS_120_NS),
-    CY_USB_DWORD_GET_BYTE2(FPS_120_NS),
-    CY_USB_DWORD_GET_BYTE3(FPS_120_NS),                  /* Desired frame interval in the unit of 100ns: 120 fps */
-    0x01,                                               /* Frame interval type : No of discrete intervals */
-    CY_USB_DWORD_GET_BYTE0(FPS_120_NS),
-    CY_USB_DWORD_GET_BYTE1(FPS_120_NS),
-    CY_USB_DWORD_GET_BYTE2(FPS_120_NS),
-    CY_USB_DWORD_GET_BYTE3(FPS_120_NS),                  /* Desired frame interval in the unit of 100ns: 60 fps */
-
-    /* Class specific Uncompressed VS frame descriptor - 1 (1920*1080 p) @30 fps */
-    0x1E,                                               /* Descriptor size */
-    0x24,                                               /* Descriptor type */
-    0x05,                                               /* Subtype: uncompressed frame I/F */
-    CY_USB_UVC_SS_1080P_FRAME_INDEX,                    /* Frame Descriptor Index */
-    0x00,                                               /* No still image capture supported */
-    CY_GET_LSB(CY_UVC_1080P_WIDTH),
-    CY_GET_MSB(CY_UVC_1080P_WIDTH),                     /* Width in pixels: 1920*/
-    CY_GET_LSB(CY_UVC_1080P_HEIGHT),
-    CY_GET_MSB(CY_UVC_1080P_HEIGHT),                    /* Height in pixels: 1080*/
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_1080P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_1080P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_1080P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_1080P_BIT_RATE),      /* Min bit rate bits/s - 1920*1080*16*60*/
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_1080P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_1080P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_1080P_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_1080P_BIT_RATE),      /* Max bit rate bits/s */
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_1080P_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_1080P_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_1080P_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_1080P_FRAME_SIZE),    /* Maximum frame size in bytes. */
-    CY_USB_DWORD_GET_BYTE0(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE1(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE2(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE3(FPS_65_NS),                  /* Desired frame interval in the unit of 100ns: 60 fps */
-    0x01,                                               /* Frame interval type : No of discrete intervals */
-    CY_USB_DWORD_GET_BYTE0(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE1(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE2(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE3(FPS_65_NS),                  /* Desired frame interval in the unit of 100ns: 60 fps */
-
-    /* TODO: LAB1-2: Uncomment below code to add 4K frame descriptor to the configuration. */
-#if 1
-    /* Class specific Uncompressed VS frame descriptor - 2 (3840*2160) @30 fps */
-    0x1E,                                               /* Descriptor size */
-    0x24,                                               /* Descriptor type */
-    0x05,                                               /* Subtype: uncompressed frame I/F */
-    CY_USB_UVC_SS_4K_FRAME_INDEX,                       /* Frame Descriptor Index */
-    0x00,                                               /* No Still image capture supported */
-    CY_GET_LSB(CY_UVC_4K_WIDTH),
-    CY_GET_MSB(CY_UVC_4K_WIDTH),                        /* Width in pixels: 3840 */
-    CY_GET_LSB(CY_UVC_4K_HEIGHT),
-    CY_GET_MSB(CY_UVC_4K_HEIGHT),                       /* Height in pixels: 2160 */
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_4K_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_4K_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_4K_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_4K_BIT_RATE),         /* Min bit rate bits/s - 3820*2160*16*60 */
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_4K_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_4K_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_4K_BIT_RATE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_4K_BIT_RATE),         /* Max bit rate bits/s */
-    CY_USB_DWORD_GET_BYTE0(CY_UVC_4K_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE1(CY_UVC_4K_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE2(CY_UVC_4K_FRAME_SIZE),
-    CY_USB_DWORD_GET_BYTE3(CY_UVC_4K_FRAME_SIZE),       /* Maximum frame size in bytes. */
-    CY_USB_DWORD_GET_BYTE0(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE1(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE2(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE3(FPS_65_NS),                  /* Desired frame interval in the unit of 100ns: 60 fps */
-    0x01,                                               /* Frame interval type : No of discrete intervals */
-    CY_USB_DWORD_GET_BYTE0(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE1(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE2(FPS_65_NS),
-    CY_USB_DWORD_GET_BYTE3(FPS_65_NS),                  /* Desired frame interval in the unit of 100ns: 60 fps */
+	/* Super speed endpoint companion descriptor for consumer EP */
+	0x06,                           /* Descriptor size */
+	CY_U3P_SS_EP_COMPN_DESCR,       /* SS endpoint companion descriptor type */
+	0,                              /* No burst support. */
+	0x00,                           /* Max streams for bulk EP = 0 (No streams) */
+	0x00,0x00                   /* Service interval for the EP : 0 for bulk */
 #endif
 
-    /* Endpoint descriptor for streaming video data */
-    0x07,                                               /* Descriptor size */
-    0x05,                                               /* Endpoint descriptor type */
-    0x80 | UVC_STREAM_ENDPOINT,                         /* Endpoint address and description */
-    0x02,                                               /* Bulk End Point */
-    0x00,0x04,                                          /* Maximum packet size. */
-    0x00,                                               /* Servicing interval for data transfers */
-
-    /* Super speed endpoint companion descriptor */
-    0x06,                                               /* Descriptor size */
-    0x30,                                               /* SS endpoint companion descriptor type */
-    0x0F,                                               /* Max no. of packets in a Burst : 16 */
-    0x00,                                               /* Mult.: Max number of packets : 1 */
-    0x00,0x00,                                          /* Field Valid only for Periodic Endpoints */
-
-    /* TODO LAB4-2: Uncomment below line to add USB Audio class interface descriptors */
-#if 0
-    /* Interface association descriptor */
-    0x08,                           /* Descriptor size */
-    0x0B,                           /* Interface association descr type */
-    UAC_CONTROL_INTF_NUM,           /* I/f number of first video control i/f */
-    0x02,                           /* Number of interfaces. */
-    0x01,                           /* Function class: Audio */
-    0x00,                           /* Subclass: Undefined. */
-    0x00,                           /* Protocol : not used */
-    0x00,                           /* String desc index for interface */
-
-    /* Standard Audio Control Interface Descriptor */
-    0x09,                           /* Descriptor Size */
-    0x04,                           /* Interface Descriptor Type */
-    UAC_CONTROL_INTF_NUM,           /* Interface number */
-    0x00,                           /* Alternate setting */
-    0x00,                           /* Number of endpoints - 0 endpoints */
-    0x01,                           /* Interface Class - Audio */
-    0x01,                           /* Interface SubClass - Audio Control */
-    0x00,                           /* Interface Protocol - Unused */
-    0x00,                           /* Interface string index */
-
-    /* Class Specific Audio Control Interface Descriptor */
-    0x09,                           /* Descriptor Size */
-    0x24,                           /* Descriptor Type - CS_INTERFACE */
-    0x01,                           /* Descriptor SubType - Header */
-    0x00, 0x01,                     /* Revision of class specification - 1.0 */
-    0x1E, 0x00,                     /* Total size of class specific descriptors */
-    0x01,                           /* Number of streaming Interfaces - 1 */
-    UAC_STREAM_INTF_NUM,            /* Audio Streaming interface belongs to this AudioControl Interface */
-
-    /* Input terminal descriptor */
-    0x0C,                           /* Descriptor size in bytes */
-    0x24,                           /* CS Interface Descriptor */
-    0x02,                           /* Input Terminal Descriptor subtype */
-    0x01,                           /* ID Of the input terminal */
-    0x01, 0x02,                     /* Microphone - terminal type */
-    0x00,                           /* Association terminal - None */
-#if STEREO_ENABLE
-    0x02,                           /* Number of channels = 2 */
-    0x03, 0x00,                     /* Spatial location of the logical channels - Left Front and Right Front */
-#else
-    0x01,                           /* Number of channels = 1 */
-    0x01, 0x00,                     /* Spatial location of the logical channel - Left Front. */
-#endif /* STEREO_ENABLE */
-    0x00,                           /* Channel names - Unused */
-    0x00,                           /* String index for this descriptor - None */
-
-    /* Output terminal descriptor */
-    0x09,                           /* Descriptor size */
-    0x24,                           /* Class specific interface desc type */
-    0x03,                           /* Output terminal descriptor type */
-    0x02,                           /* ID of this terminal */
-    0x01, 0x01,                     /* Output terminal type: USB Streaming */
-    0x00,                           /* Association terminal - Unused */
-    0x01,                           /* Id of the terminal/unit to which this is connected - Input terminal id */
-    0x00,                           /* String desc index : Not used */
-
-    /* Standard Audio Streaming Interface Descriptor (Alternate setting 0) */
-    0x09,                           /* Descriptor size */
-    0x04,                           /* Interface descriptor type */
-    UAC_STREAM_INTF_NUM,            /* Interface number */
-    0x00,                           /* Alternate setting number */
-    0x00,                           /* Number of end points : zero bandwidth */
-    0x01,                           /* Interface class : Audio */
-    0x02,                           /* Interface sub class : Audio Streaming */
-    0x00,                           /* Interface protocol code : Unused */
-    0x00,                           /* Interface descriptor string index */
-
-    /* Standard Audio Streaming Interface descriptor (Alternate setting 1) */
-    0x09,                           /* Descriptor size */
-    0x04,                           /* Interface descriptor type */
-    UAC_STREAM_INTF_NUM,            /* Interface number */
-    0x01,                           /* Alternate setting number */
-    0x01,                           /* Number of end points : 1 ISO EP */
-    0x01,                           /* Interface Audio class */
-    0x02,                           /* Interface Audio sub class - Audio Streaming */
-    0x00,                           /* Interface protocol code : Unused */
-    0x00,                           /* Interface descriptor string index */
-
-    /* Class-specific Audio Streaming General Interface descriptor */
-    0x07,                           /* Descriptor size */
-    0x24,                           /* Class-specific AS i/f Type */
-    0x01,                           /* Descriptor subtype : AS General */
-    0x02,                           /* Terminal Link - Output terminal id */
-    0x01,                           /* Interface delay */
-    0x01, 0x00,                     /* Audio data format - PCM */
-
-    /* Class specific AS Format descriptor - Type I Format Descriptor */
-    0x0B,                           /* Descriptor size */
-    0x24,                           /* Class-specific Interface Descriptor Type */
-    0x02,                           /* Format Type Descriptor subtype */
-    0x01,                           /* PCM FORMAT_TYPE_I */
-#if STEREO_ENABLE
-    0x02,                           /* Number of channels = 2 */
-#else
-    0x01,                           /* Number of channels = 1 */
-#endif /* STEREO_ENABLE */
-    0x02,                           /* Subframe size = 2 bytes per audio subframe */
-    0x10,                           /* Bit resolution = 16 bits */
-    0x01,                           /* Number of samping frequencies = 1 */
-    0x80, 0xBB, 0x00,               /* Sampling frequency = 48000 Hz */
-
-    /* Endpoint descriptor for ISO streaming Audio data */
-    0x09,                           /* Descriptor size */
-    0x05,                           /* Endpoint descriptor type */
-    0x80 | UAC_IN_ENDPOINT,         /* Endpoint address and description */
-    0x05,                           /* ISO End point : Async */
-	CY_GET_LSB(UAC_XFER_BUF_SIZE),  /* LSB of UAC transfer buffer size. */
-	CY_GET_MSB(UAC_XFER_BUF_SIZE),  /* MSB of UAC transfer buffer size. */
-    0x04,                           /* Servicing interval for data transfers: Once in 8 microframes */
-    0x00,                           /* bRefresh */
-    0x00,                           /* bSynchAddress */
-
-    /* Super speed endpoint companion descriptor */
-    0x06,                           /* Descriptor size */
-    0x30,                           /* SS endpoint companion descriptor type */
-    0x00,                           /* Max no. of packets in a burst : 1 */
-    0x00,                           /* Mult.: Max number of packets : 1 */
-	CY_GET_LSB(UAC_XFER_BUF_SIZE),  /* LSB of UAC transfer buffer size. */
-	CY_GET_MSB(UAC_XFER_BUF_SIZE),  /* MSB of UAC transfer buffer size. */
-    /* Class Specific AS Isochronous Audio Data Endpoint Descriptor */
-    0x07,                           /* Descriptor size in bytes */
-    0x25,                           /* CS_ENDPOINT descriptor type */
-    0x01,                           /* EP_GENERAL sub-descriptor type */
-    0x00,                           /* bmAttributes - None  */
-    0x00,                           /* bLockDelayUnits - Undefined */
-    0x00, 0x00,                     /* wLockDelay - unused */
-#endif /* CY_AUDIO_ENABLE */
 };
 
 /* Standard High Speed Configuration Descriptor */
@@ -1037,7 +765,7 @@ void CyApp_RegisterUsbDescriptors(cy_stc_usb_app_ctxt_t *pAppCtxt, cy_en_usb_spe
         /* Register USB descriptors with the stack for USB >=HS */
         if ((usbSpeed >= CY_USBD_USB_DEV_HS) )
         {
-            DBG_APP_INFO("Register HS/SS Descriptor\r\n");
+            DBG_APP_INFO("Register HS/SS Descriptor usbSpeed:%d\r\n", usbSpeed);
             if (pAppCtxt->devState >= CY_USB_DEVICE_STATE_ADDRESS)
                 Cy_USBD_SetDscr(pAppCtxt->pUsbdCtxt, CY_USB_SET_HS_DEVICE_DSCR, 0, (uint8_t *)CyFxUSB20DeviceDscr);
             else

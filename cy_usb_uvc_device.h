@@ -48,7 +48,7 @@ extern "C" {
   #define FPGA_ENABLE             (1)           /* Enable FPGA initialization and configuration. */
 
   /* TODO: LAB3-1: Set FPGA_ADDS_HEADER to 1 to enable pre-addition of UVC header by FPGA. */
-  #define FPGA_ADDS_HEADER        (1)           /* Header is added by firmware. */
+  #define FPGA_ADDS_HEADER        (0)           /* Header is added by firmware. */
 
   #if FPGA_ADDS_HEADER
     /* TODO: LAB5-1: Set INMD_EN to 1 to enable INMD feature to add UVC header. */
@@ -140,8 +140,25 @@ extern "C" {
 #define FPS_15                                     (15)
 #define FPS_15_NS                                  (666666)
 
-#define FPS_120                                    (120)
-#define FPS_120_NS                                 (83333)
+// #define FPS_120                                    (120)
+// #define FPS_120_NS                                 (83333)
+
+// 实测36左右
+// #define FPS_120                                    (35)
+// #define FPS_120_NS                                 (285714)  // 35FPS 测试使用 
+
+// 实测126左右
+// #define FPS_120                                    (120)
+// #define FPS_120_NS                                 (83333)  // 800FPS 测试使用
+
+// 240实测 63
+#define FPS_120                                    (240)
+#define FPS_120_NS                                 (41667)  // 240FPS 测试使用
+
+// // 400实测
+// #define FPS_120                                    (400)
+// #define FPS_120_NS                                 (25000)  // 400FPS 测试使用
+
 
 
 #define CY_UVC_4K_WIDTH                            (3840)

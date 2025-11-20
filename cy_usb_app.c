@@ -2459,6 +2459,8 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
     wIndex = pUsbdCtxt->setupReq.wIndex;
     wLength = pUsbdCtxt->setupReq.wLength;
 
+    DBG_APP_TRACE("bType:0x%x bTarget:0x%x bRequest:0x%x wValue:0x%x wIndex:0x%x wLength:0x%x\r\n",
+            bType, bTarget, bRequest, wValue, wIndex, wLength);
     if (bType == CY_USB_CTRL_REQ_STD)
     {
         DBG_APP_INFO("CY_USB_CTRL_REQ_STD\r\n");
@@ -2672,6 +2674,7 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
         /* Don't try to stall the endpoint if we have already attempted data transfer. */
     }
 
+    DBG_APP_TRACE("bRequest:%d wLength=%d\r\n", bRequest, wLength);
     /* SET_SEL request is supposed to have an OUT data phase of 6 bytes. */
     if ((bRequest == CY_USB_SC_SET_SEL) && (wLength == 6))
     {
@@ -2682,11 +2685,19 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
         isReqHandled = true;
     }
 
+    // add by lxj fix uvc get descriptor stall
+    if(bRequest == CY_USB_SC_GET_DESCRIPTOR)
+    {
+        DBG_APP_INFO("GET_DESCRIPTOR Request\r\n");
+        isReqHandled = true;
+    }
+
     /*
      * If Request is not handled by the callback, Stall the command.
      */
     if (!isReqHandled)
     {
+        DBG_APP_TRACE("### AppSetupCallback: Stalling EP0 for bReq=%x\r\n", bRequest);
         Cy_USB_USBD_EndpSetClearStall(pUsbdCtxt, 0x00,
                                       CY_USB_ENDP_DIR_IN, TRUE);
     }
