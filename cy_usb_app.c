@@ -1746,6 +1746,11 @@ void Cy_debug_cmd_HbDmaCb(
 {
     cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)userCtx;
 
+    if(pbufStat != NULL)
+        DBG_APP_INFO("Cy_debug_cmd_HbDmaCb type=%d pbufStat->count:%d\r\n", type, pbufStat->count);
+    else
+        DBG_APP_INFO("Cy_debug_cmd_HbDmaCb type=%d pbufStat is NULL\r\n", type);
+
     if (type == CY_HBDMA_CB_PROD_EVENT)
     {
         DBG_APP_TRACE("### Debug Cmd DMA Produce Event\r\n");   // TODO: lxj
@@ -2035,8 +2040,10 @@ static int debug_cmd_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
 
     if(dir == CY_USB_ENDP_DIR_IN){
         pUsbApp->HDebugCmdInChannel = &(pUsbApp->endpInDma[endpNumber].hbDmaChannel);
+        Cy_HBDma_Channel_Enable(pUsbApp->HDebugCmdInChannel, 0);
     } else {
         pUsbApp->HDebugCmdOutChannel = &(pUsbApp->endpOutDma[endpNumber].hbDmaChannel);
+        Cy_HBDma_Channel_Enable(pUsbApp->HDebugCmdOutChannel, 0);
     }
     DBG_APP_INFO("channel created succ for EP 0x%x dir:%d\r\n", endpNumber, dir);
     
@@ -2125,8 +2132,10 @@ static int fpga_upgrade_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
 
     if(dir == CY_USB_ENDP_DIR_IN){
         pUsbApp->HFpgaUpgradeInChannel = &(pUsbApp->endpInDma[endpNumber].hbDmaChannel);
+        Cy_HBDma_Channel_Enable(pUsbApp->HFpgaUpgradeInChannel, 0);
     } else {
         pUsbApp->HFpgaUpgradeOutChannel = &(pUsbApp->endpOutDma[endpNumber].hbDmaChannel);
+        Cy_HBDma_Channel_Enable(pUsbApp->HFpgaUpgradeOutChannel, 0);
     }
     DBG_APP_INFO("channel created succ for EP 0x%x dir:%d\r\n", endpNumber, dir);
     
@@ -2833,14 +2842,44 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
     wIndex = pUsbdCtxt->setupReq.wIndex;
     wLength = pUsbdCtxt->setupReq.wLength;
 
-    DBG_APP_TRACE("bType:0x%x bTarget:0x%x bRequest:0x%x wValue:0x%x wIndex:0x%x wLength:0x%x\r\n",
+    DBG_APP_INFO("bType:0x%x bTarget:0x%x bRequest:0x%x wValue:0x%x wIndex:0x%x wLength:0x%x\r\n",
             bType, bTarget, bRequest, wValue, wIndex, wLength);
     if (bType == CY_USB_CTRL_REQ_STD)
     {
         DBG_APP_INFO("CY_USB_CTRL_REQ_STD\r\n");
         if (bRequest == CY_USB_SC_SET_FEATURE)
         {
-            DBG_APP_INFO("CY_USB_SC_SET_FEATURE\r\n");
+            DBG_APP_INFO("CY_USB_SC_SET_FEATURE wInde:0x%x\r\n", wIndex);
+
+            if(wIndex == CY_U3P_USB_EP_DEBUG_CMD_OUT)
+            {
+                DBG_APP_INFO ("CY_U3P_USB_EP_DEBUG_CMD_OUT \r\n");
+                retStatus = Cy_USB_USBD_RecvEndp0Data(pUsbdCtxt, (uint8_t *)SetSelDataBuffer, wLength);
+                if (retStatus != CY_USBD_STATUS_SUCCESS)
+                {
+                    DBG_APP_ERR("RecvEndp0Data failed 0x%x\r\n", retStatus);
+                }
+                /* Wait until receive DMA transfer has been completed. */
+                uint16_t loopCnt = 250u;
+                while ((!Cy_USBD_IsEp0ReceiveDone(pUsbdCtxt)) && (loopCnt--)) {
+                    Cy_SysLib_DelayUs(10);
+                }
+
+                if (!Cy_USBD_IsEp0ReceiveDone(pUsbdCtxt)) {
+                    DBG_APP_ERR("SET_CUR data timed out\r\n");
+                    Cy_USB_USBD_RetireRecvEndp0Data(pUsbdCtxt);
+                    Cy_USB_USBD_EndpSetClearStall(pUsbdCtxt, 0x00, CY_USB_ENDP_DIR_IN, true);
+                    return;
+                }
+
+                hexdump("SetSelDataBuffer Data:", SetSelDataBuffer, wLength);
+                // TODO: lxj process SetSelDataBuffer data
+
+
+                Cy_USBD_SendAckSetupDataStatusStage(pUsbdCtxt);
+                isReqHandled = true;
+            }
+
             /* Function Suspend: ACK the request if the device is in configured state in an USB 3.x connection. */
             if ((bTarget == CY_USB_CTRL_REQ_RECIPENT_INTF) && (wValue == 0))
             {
@@ -3066,25 +3105,30 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
         /* Don't try to stall the endpoint if we have already attempted data transfer. */
 
         // add by lxj
-        // if ((bTarget == CY_USB_CTRL_REQ_RECIPENT_INTF) && (CY_GET_LSB(wIndex) == CY_FX_EP_DEBUG_CMD_SOCKET))
-        // {
-        //     DBG_APP_TRACE("CY_USB_CTRL_REQ_RECIPENT_INTF && CY_FX_EP_DEBUG_CMD_SOCKET\r\n");
-        //     /* Respond to VC_REQUEST_ERROR_CODE_CONTROL and stall every other request as this example does not support
-        //        any of the Video Control features */
-        //     if ((CY_GET_MSB(wIndex) == 0x00) && (wValue == CY_USB_UVC_VC_RQT_ERROR_CODE_CONTROL))
-        //     {
-        //         DBG_APP_INFO("UVC_RQT_STAT_INVALID_CTRL\r\n");
-        //         retStatus = Cy_USB_USBD_RecvEndp0Data(pUsbdCtxt, (uint8_t *)SetSelDataBuffer, wLength);
-        //         DBG_APP_INFO("SET_SEL: EP0 recv stat = %d, wLength:%d Data=%x:%x\r\n",
-        //                 retStatus, wLength, SetSelDataBuffer[0], SetSelDataBuffer[1]);
-        //         Cy_USBD_SendAckSetupDataStatusStage(pUsbdCtxt);
-        //         isReqHandled = true;
-
-        //         // 
-        //         // isReqHandled = true;
-        //         // Cy_USB_USBD_SendEndp0Data(pUsbdCtxt, (uint8_t *)Ep0TestBuffer, 0x01);
-        //     }
-        // }
+        if ((bTarget == CY_USB_CTRL_REQ_RECIPENT_INTF) && (CY_GET_LSB(wIndex) == CY_U3P_USB_EP_DEBUG_CMD))
+        {
+            if ((CY_GET_MSB(wIndex) == 0x00) && (wValue == CY_USB_UVC_VC_RQT_ERROR_CODE_CONTROL))
+            {
+                DBG_APP_INFO("Debug CMD OUT Request\r\n");
+                cy_stc_hbdma_buff_status_t buf;
+                cy_en_hbdma_mgr_status_t ret;
+                ret = Cy_HBDma_Channel_GetBuffer(pUsbApp->HDebugCmdOutChannel, &buf);
+                if (ret != CY_HBDMA_MGR_SUCCESS) {
+                    DBG_APP_ERR("HDebugCmdOutChannel Cy_HBDma_Channel_GetBuffer failed 0x%x\r\n", ret);
+                } else {
+                    hexdump("Debug CMD OUT Buffer Data:", buf.pBuffer, buf.count);
+                
+                    // process_data(buf.buffer, buf.dataSize);
+                    ret = Cy_HBDma_Channel_CommitBuffer(pUsbApp->HDebugCmdOutChannel, &buf);
+                    if( ret != CY_HBDMA_MGR_SUCCESS) {
+                        DBG_APP_ERR("Cy_HBDma_Channel_CommitBuffer failed 0x%x\r\n", ret);
+                    }
+                }
+            
+                Cy_USBD_SendAckSetupDataStatusStage(pUsbdCtxt);
+                isReqHandled = true;
+            }
+        }
         
     }
 
