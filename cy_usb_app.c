@@ -69,6 +69,42 @@ extern bool glIsLVDSLink1TrainingDone;
 extern cy_stc_hbdma_buf_mgr_t HBW_BufMgr;
 #endif
 
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+
+void hexdump(const char *prefix ,const void *data, size_t size) {
+    const unsigned char *p = (const unsigned char *)data;
+    char line[512]; 
+    size_t i, j;
+
+    for (i = 0; i < size; i += 16) {
+        char *ptr = line;
+		if(prefix)	
+			ptr += sprintf(ptr, "%s ", prefix);
+		ptr += sprintf(ptr, "%08x  ", i);
+        for (j = 0; j < 16; j++) {
+            if (i + j < size)
+                ptr += sprintf(ptr, "%02x ", p[i + j]);
+            else
+                ptr += sprintf(ptr, "   ");
+            if (j == 7)
+                ptr += sprintf(ptr, " ");
+        }
+
+        ptr += sprintf(ptr, " |");
+        for (j = 0; j < 16 && i + j < size; j++) {
+            unsigned char c = p[i + j];
+            *ptr++ = isprint(c) ? c : '.';
+        }
+        *ptr++ = '|';
+		*ptr++ = '\r';
+        *ptr++ = '\n';
+        *ptr = '\0';
+
+		DBG_APP_INFO("%s", line);
+    }
+}
 
 /*****************************************************************************
 * Function Name: Cy_UVC_AppStart
@@ -823,6 +859,8 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
             return;
         }
 
+        hexdump("SET_CUR commitctrl Data:", cy_uvc_commitctrl, wLength);
+
         cy_uvc_currentFrameIndex = cy_uvc_commitctrl[3];
         DBG_APP_TRACE("SET_CUR cy_uvc_currentFrameIndex:%x\r\n", cy_uvc_currentFrameIndex);
 
@@ -1011,6 +1049,7 @@ void Cy_UVC_AppDeviceTaskHandler(void *pTaskParam)
         xStatus = xQueueReceive(pAppCtxt->uvcMsgQueue, &queueMsg, 100);
         if (xStatus == pdPASS) {
 
+        DBG_APP_TRACE("### UVC App Task: Received msg type=%d\r\n", queueMsg.type);
         switch (queueMsg.type) {
             case CY_USB_UVC_VBUS_CHANGE_INTR:
                 /* Start the debounce timer. */
@@ -1375,6 +1414,8 @@ Cy_USB_AppSetAddressCallback (void *pUsbApp, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
 {
     cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)pUsbApp;
 
+    DBG_APP_TRACE("### Set Address Callback: New Address = %d\r\n", pUsbdCtxt->devAddr);
+
     /* Update the state variables. */
     pAppCtxt->devState     = CY_USB_DEVICE_STATE_ADDRESS;
     pAppCtxt->prevDevState = CY_USB_DEVICE_STATE_DEFAULT;
@@ -1697,6 +1738,39 @@ void Cy_UVC_HbDmaCb(
 
 } /* end of function  */
 
+void Cy_debug_cmd_HbDmaCb(
+        cy_stc_hbdma_channel_t *handle,
+        cy_en_hbdma_cb_type_t type,
+        cy_stc_hbdma_buff_status_t *pbufStat,
+        void *userCtx)
+{
+    cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)userCtx;
+
+    if (type == CY_HBDMA_CB_PROD_EVENT)
+    {
+        DBG_APP_TRACE("### Debug Cmd DMA Produce Event\r\n");   // TODO: lxj
+
+    	//CyU3PDebugPrint (4, "\n read fpga CY_U3P_DMA_CB_PROD_EVENT \r\n");
+        // CyU3PEventSet (&fpgaMsgEvent, CY_FX_USB_FPGA_UPGRADE_EVENT, CYU3P_EVENT_OR);
+    }
+
+} /* end of function  */
+
+
+void
+Cy_fpga_upgrade_HbDmaCb (
+         cy_stc_hbdma_channel_t *handle,
+        cy_en_hbdma_cb_type_t type,
+        cy_stc_hbdma_buff_status_t *pbufStat,
+        void *userCtx)
+{
+    if (type == CY_HBDMA_CB_PROD_EVENT) // TODO: lxj
+    {
+    	//CyU3PDebugPrint (4, "\n read fpga CY_U3P_DMA_CB_PROD_EVENT \r\n");
+        // CyU3PEventSet (&fpgaMsgEvent, CY_FX_USB_FPGA_UPGRADE_EVENT, CYU3P_EVENT_OR);
+    }
+}
+
 #if LVDS_LB_EN
 /*****************************************************************************
 * Function Name: Cy_HbDma_LoopbackCb
@@ -1798,6 +1872,266 @@ static void Cy_UAC_HbDmaCb (cy_stc_hbdma_channel_t *handle,
 }
 #endif /* CY_AUDIO_ENABLE */
 
+static int stream_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp, 
+    uint8_t endpNumber, 
+    cy_en_usb_endp_dir_t dir)
+{
+    cy_stc_hbdma_chn_config_t dmaConfig;
+    cy_en_hbdma_mgr_status_t mgrStat;
+
+    DBG_APP_TRACE("stream_dma_init ep 0x%x\r\n", endpNumber);
+    if (pUsbApp->devSpeed <= CY_USBD_USB_DEV_HS) {
+        DBG_APP_ERR("CY_USBD_USB_DEV_HS Not supported\r\n");
+        return -1;
+    }
+    
+    if(dir == CY_USB_ENDP_DIR_IN){  // HOST <--- FX20
+        pUsbApp->uvcInEpNum = endpNumber;
+        pUsbApp->uvcPendingBufCnt = 0;
+
+        if ((pUsbApp->hbBulkInChannel != NULL) && (pUsbApp->hbBulkInChannel->type != CY_HBDMA_TYPE_IP_TO_IP))
+        {
+            DBG_APP_INFO("Destroying HS DMA channel for SS\r\n");
+            Cy_HBDma_Channel_Disable(pUsbApp->hbBulkInChannel);
+            Cy_HBDma_Channel_Destroy(pUsbApp->hbBulkInChannel);
+            pUsbApp->hbBulkInChannel = NULL;
+        }
+        // LVDS --> USB
+        dmaConfig.chType       = CY_HBDMA_TYPE_IP_TO_IP;
+        dmaConfig.prodSckCount = 1;
+        dmaConfig.prodSck[0]   = CY_HBDMA_LVDS_SOCKET_00;    
+        dmaConfig.prodSck[1]   = (cy_hbdma_socket_id_t)0;                           
+        dmaConfig.consSckCount = 1;
+        dmaConfig.consSck[0]   = (cy_hbdma_socket_id_t)(CY_HBDMA_USBEG_SOCKET_00 + endpNumber);  
+        dmaConfig.consSck[1]   = (cy_hbdma_socket_id_t)0;
+        dmaConfig.size         = CY_USB_UVC_STREAM_BUF_SIZE;    
+        dmaConfig.count        = CY_USB_UVC_STREAM_BUF_COUNT;   
+        
+        dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
+        dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
+        dmaConfig.cb           = Cy_UVC_HbDmaCb;                                                 /* HB-DMA callback */
+        dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
+        dmaConfig.intrEnable   = LVDSSS_LVDS_ADAPTER_DMA_SCK_INTR_PRODUCE_EVENT_Msk |
+                                     LVDSSS_LVDS_ADAPTER_DMA_SCK_INTR_CONSUME_EVENT_Msk;
+        
+        dmaConfig.prodHdrSize  = CY_USB_UVC_MAX_HEADER;
+        dmaConfig.prodBufSize  = GET_DMA_BUFFER_SIZE_FOR_FPGA(dmaConfig.size);
+    } else{
+        // Not used for stream out
+        DBG_APP_ERR("Stream Out Not supported endpNumber:%d dir:%d\r\n", endpNumber, dir);
+        return -1;
+    }
+
+    mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
+            &(pUsbApp->endpInDma[endpNumber].hbDmaChannel),
+            &dmaConfig);
+    if (mgrStat != CY_HBDMA_MGR_SUCCESS)
+    {
+        DBG_APP_ERR("channel create failed 0x%x endpNumber:%d dir:%d\r\n", mgrStat, endpNumber, dir);
+        return -1;
+    }
+
+#if FPGA_ENABLE
+            /* Notify the FPGA regarding the configured DMA Buffer size */
+    Cy_FPGAConfigDMABuffSize(GET_DMA_BUFFER_SIZE_FOR_FPGA(dmaConfig.size));
+#endif /*FPGA_ENABLE*/
+
+#if LVDS_LB_EN
+            /* Use default DMA adapter settings when Link Loopback is being used. */
+    Cy_HBDma_Mgr_SetUsbEgressAdapterDelay(pUsbApp->pUsbdCtxt->pHBDmaMgr, 0);
+#endif /* LVDS_LB_EN */
+
+    if(dir == CY_USB_ENDP_DIR_IN){
+        pUsbApp->hbBulkInChannel = &(pUsbApp->endpInDma[endpNumber].hbDmaChannel);
+    } else {
+        DBG_APP_ERR("Stream Out Not supported endpNumber:%d dir:%d\r\n", endpNumber, dir);
+        return -1;
+    }
+    DBG_APP_INFO("channel created succ for EP 0x%x dir:%d\r\n", endpNumber, dir);
+    
+}
+
+static int debug_cmd_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp, 
+    uint8_t endpNumber, 
+    cy_en_usb_endp_dir_t dir)
+{
+    cy_stc_hbdma_chn_config_t dmaConfig;
+    cy_en_hbdma_mgr_status_t mgrStat;
+    
+    DBG_APP_TRACE("debug_cmd_dma_init ep 0x%x\r\n", endpNumber);
+    if (pUsbApp->devSpeed <= CY_USBD_USB_DEV_HS) {
+        DBG_APP_ERR("CY_USBD_USB_DEV_HS Not supported\r\n");
+        return -1;
+    }
+    
+    if(dir == CY_USB_ENDP_DIR_IN){  // HOST <--- FX20
+        pUsbApp->debugCmdInEpNum = endpNumber;
+        if ((pUsbApp->HDebugCmdInChannel != NULL) && (pUsbApp->HDebugCmdInChannel->type != CY_HBDMA_TYPE_MEM_TO_IP))
+        {
+            DBG_APP_INFO("Destroying HS DMA channel for SS\r\n");
+            Cy_HBDma_Channel_Disable(pUsbApp->HDebugCmdInChannel);
+            Cy_HBDma_Channel_Destroy(pUsbApp->HDebugCmdInChannel);
+            pUsbApp->HDebugCmdInChannel = NULL;
+        }
+        // CPU --> USB
+        dmaConfig.chType       = CY_HBDMA_TYPE_MEM_TO_IP;
+        dmaConfig.prodSckCount = 1;
+        dmaConfig.prodSck[0]   = (cy_hbdma_socket_id_t)CY_HBDMA_VIRT_SOCKET_WR ;    
+        dmaConfig.prodSck[1]   = (cy_hbdma_socket_id_t)0;       
+        dmaConfig.consSckCount = 1;                      
+        dmaConfig.consSck[0]   = (cy_hbdma_socket_id_t)(CY_HBDMA_USBEG_SOCKET_00 + endpNumber);  
+        dmaConfig.consSck[1]   = (cy_hbdma_socket_id_t)0;
+        dmaConfig.size         = 1024;    
+        dmaConfig.count        = 1;   
+        dmaConfig.prodBufSize  = dmaConfig.size;
+        dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
+        dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
+        dmaConfig.intrEnable   = 0;
+        dmaConfig.cb           = Cy_debug_cmd_HbDmaCb;                                                 /* HB-DMA callback */
+        dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
+        dmaConfig.prodHdrSize  = 0;
+        mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
+            &(pUsbApp->endpInDma[endpNumber].hbDmaChannel),
+            &dmaConfig);
+
+    } else{
+        pUsbApp->debugCmdOutEpNum = endpNumber;
+        if ((pUsbApp->HDebugCmdOutChannel != NULL) && (pUsbApp->HDebugCmdOutChannel->type != CY_HBDMA_TYPE_IP_TO_MEM))
+        {
+            DBG_APP_INFO("Destroying HS DMA channel for SS\r\n");
+            Cy_HBDma_Channel_Disable(pUsbApp->HDebugCmdOutChannel);
+            Cy_HBDma_Channel_Destroy(pUsbApp->HDebugCmdOutChannel);
+            pUsbApp->HDebugCmdOutChannel = NULL;
+        }
+        // USB  --> CPU
+        dmaConfig.chType       = CY_HBDMA_TYPE_IP_TO_MEM;
+        dmaConfig.prodSckCount = 1;
+        dmaConfig.prodSck[0]   = (cy_hbdma_socket_id_t)(CY_HBDMA_USBIN_SOCKET_00 + endpNumber);    
+        dmaConfig.prodSck[1]   = (cy_hbdma_socket_id_t)0;  
+        dmaConfig.consSckCount = 1;                         
+        dmaConfig.consSck[0]   = (cy_hbdma_socket_id_t)CY_HBDMA_VIRT_SOCKET_RD;  
+        dmaConfig.consSck[1]   = (cy_hbdma_socket_id_t)0;
+        dmaConfig.size         = 1024;    
+        dmaConfig.count        = 4;   
+        dmaConfig.prodBufSize  = dmaConfig.size;
+        dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
+        dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
+        dmaConfig.intrEnable   = 0;
+        dmaConfig.cb           = Cy_debug_cmd_HbDmaCb;                                                 /* HB-DMA callback */
+        dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
+        dmaConfig.prodHdrSize  = 0;
+
+        mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
+            &(pUsbApp->endpOutDma[endpNumber].hbDmaChannel),
+            &dmaConfig);
+    }
+
+   
+    if (mgrStat != CY_HBDMA_MGR_SUCCESS)
+    {
+        DBG_APP_ERR("channel create failed 0x%x endpNumber:%d dir:%d\r\n", mgrStat, endpNumber, dir);
+        return -1;
+    }
+
+    if(dir == CY_USB_ENDP_DIR_IN){
+        pUsbApp->HDebugCmdInChannel = &(pUsbApp->endpInDma[endpNumber].hbDmaChannel);
+    } else {
+        pUsbApp->HDebugCmdOutChannel = &(pUsbApp->endpOutDma[endpNumber].hbDmaChannel);
+    }
+    DBG_APP_INFO("channel created succ for EP 0x%x dir:%d\r\n", endpNumber, dir);
+    
+}
+
+
+static int fpga_upgrade_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp, 
+    uint8_t endpNumber, 
+    cy_en_usb_endp_dir_t dir)
+{
+    cy_stc_hbdma_chn_config_t dmaConfig;
+    cy_en_hbdma_mgr_status_t mgrStat;
+
+    DBG_APP_TRACE("fpga_upgrade_dma_init ep 0x%x\r\n", endpNumber);
+    if (pUsbApp->devSpeed <= CY_USBD_USB_DEV_HS) {
+        DBG_APP_ERR("CY_USBD_USB_DEV_HS Not supported\r\n");
+        return -1;
+    }
+    
+    if(dir == CY_USB_ENDP_DIR_IN){  // HOST <--- FX20
+        pUsbApp->fpgaUpgradeInEpNum = endpNumber;
+        if ((pUsbApp->HFpgaUpgradeInChannel != NULL) && (pUsbApp->HFpgaUpgradeInChannel->type != CY_HBDMA_TYPE_MEM_TO_IP))
+        {
+            DBG_APP_INFO("Destroying HS DMA channel for SS\r\n");
+            Cy_HBDma_Channel_Disable(pUsbApp->HFpgaUpgradeInChannel);
+            Cy_HBDma_Channel_Destroy(pUsbApp->HFpgaUpgradeInChannel);
+            pUsbApp->HFpgaUpgradeInChannel = NULL;
+        }
+        // CPU --> USB
+        dmaConfig.chType       = CY_HBDMA_TYPE_MEM_TO_IP;
+        dmaConfig.prodSckCount = 1;
+        dmaConfig.prodSck[0]   = (cy_hbdma_socket_id_t)CY_HBDMA_VIRT_SOCKET_WR ;    
+        dmaConfig.prodSck[1]   = (cy_hbdma_socket_id_t)0;       
+        dmaConfig.consSckCount = 1;                    
+        dmaConfig.consSck[0]   = (cy_hbdma_socket_id_t)(CY_HBDMA_USBEG_SOCKET_00 + endpNumber);  
+        dmaConfig.consSck[1]   = (cy_hbdma_socket_id_t)0;
+        dmaConfig.size         = 1024;    
+        dmaConfig.count        = 1;   
+        dmaConfig.prodBufSize  = dmaConfig.size;
+        dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
+        dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
+        dmaConfig.intrEnable   = 0;
+        dmaConfig.cb           = Cy_fpga_upgrade_HbDmaCb;                                                 /* HB-DMA callback */
+        dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
+        dmaConfig.prodHdrSize  = 0;
+
+        mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
+            &(pUsbApp->endpInDma[endpNumber].hbDmaChannel),
+            &dmaConfig);
+    } else{
+        pUsbApp->fpgaUpgradeOutEpNum = endpNumber;
+        if ((pUsbApp->HFpgaUpgradeOutChannel != NULL) && (pUsbApp->HFpgaUpgradeOutChannel->type != CY_HBDMA_TYPE_IP_TO_MEM))
+        {
+            DBG_APP_INFO("Destroying HS DMA channel for SS\r\n");
+            Cy_HBDma_Channel_Disable(pUsbApp->HFpgaUpgradeOutChannel);
+            Cy_HBDma_Channel_Destroy(pUsbApp->HFpgaUpgradeOutChannel);
+            pUsbApp->HFpgaUpgradeOutChannel = NULL;
+        }
+        // USB  --> CPU
+        dmaConfig.chType       = CY_HBDMA_TYPE_IP_TO_MEM;
+        dmaConfig.prodSckCount = 1;
+        dmaConfig.prodSck[0]   = (cy_hbdma_socket_id_t)(CY_HBDMA_USBIN_SOCKET_00 + endpNumber);    
+        dmaConfig.prodSck[1]   = (cy_hbdma_socket_id_t)0;   
+        dmaConfig.consSckCount = 1;                         
+        dmaConfig.consSck[0]   = (cy_hbdma_socket_id_t)CY_HBDMA_VIRT_SOCKET_RD;  
+        dmaConfig.consSck[1]   = (cy_hbdma_socket_id_t)0;
+        dmaConfig.size         = 1024;    
+        dmaConfig.count        = 4;   
+        dmaConfig.prodBufSize  = dmaConfig.size;
+        dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
+        dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
+        dmaConfig.intrEnable   = 0;
+        dmaConfig.cb           = Cy_fpga_upgrade_HbDmaCb;                                                 /* HB-DMA callback */
+        dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
+        dmaConfig.prodHdrSize  = 0;
+        mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
+            &(pUsbApp->endpOutDma[endpNumber].hbDmaChannel),
+            &dmaConfig);
+    }
+
+    if (mgrStat != CY_HBDMA_MGR_SUCCESS)
+    {
+        DBG_APP_ERR("channel create failed 0x%x endpNumber:%d dir:%d\r\n", mgrStat, endpNumber, dir);
+        return -1;
+    }
+
+    if(dir == CY_USB_ENDP_DIR_IN){
+        pUsbApp->HFpgaUpgradeInChannel = &(pUsbApp->endpInDma[endpNumber].hbDmaChannel);
+    } else {
+        pUsbApp->HFpgaUpgradeOutChannel = &(pUsbApp->endpOutDma[endpNumber].hbDmaChannel);
+    }
+    DBG_APP_INFO("channel created succ for EP 0x%x dir:%d\r\n", endpNumber, dir);
+    
+}
+
 /*****************************************************************************
  * Function Name: Cy_USB_AppSetupEndpDmaParamsSs
  ******************************************************************************
@@ -1818,7 +2152,7 @@ static void
 Cy_USB_AppSetupEndpDmaParamsSs (cy_stc_usb_app_ctxt_t *pUsbApp,
                                 uint8_t *pEndpDscr)
 {
-    cy_stc_hbdma_chn_config_t dmaConfig;
+    cy_stc_hbdma_chn_config_t dmaConfig = {0};
     cy_en_hbdma_mgr_status_t mgrStat;
     uint32_t endpNumber, dir;
     uint16_t maxPktSize;
@@ -1833,6 +2167,30 @@ Cy_USB_AppSetupEndpDmaParamsSs (cy_stc_usb_app_ctxt_t *pUsbApp,
                  "dir:0x%x burstSize:0x%x\r\n",
                  endpNumber, maxPktSize,
                  dir, burstSize);
+
+    if(dir != 0)
+        dir = CY_USB_ENDP_DIR_IN;
+    else 
+        dir = CY_USB_ENDP_DIR_OUT;
+
+    switch (endpNumber)
+    {
+    case CY_U3P_USB_EP_STREAM:
+        stream_dma_init(pUsbApp, endpNumber, dir);
+        break;
+    case CY_U3P_USB_EP_DEBUG_CMD:
+        debug_cmd_dma_init(pUsbApp, endpNumber, dir);
+        break;
+    
+    #if defined(CY_FX_EP_FPGA_UPGRADE_ENABLED)
+    case CY_U3P_USB_EP_FPGA_UPGRADE:
+        fpga_upgrade_dma_init(pUsbApp, endpNumber, dir);
+        break;
+    #endif
+    
+    default:
+        break;
+    }
 
     /* Handling UVC streaming endpoint. */
     if ((endpNumber == UVC_STREAM_ENDPOINT) && (dir != 0)) {
@@ -1942,8 +2300,10 @@ Cy_USB_AppSetupEndpDmaParamsSs (cy_stc_usb_app_ctxt_t *pUsbApp,
 
             /* Store the DMA channel pointer. */
             pUsbApp->hbBulkInChannel = &(pUsbApp->endpInDma[endpNumber].hbDmaChannel);
+            DBG_APP_INFO("channel created succ for EP 0x%x dir:%d\r\n", endpNumber, dir);
         }
     }
+
 #if CY_AUDIO_ENABLE
     /* Handle UAC streaming endpoint. */
     if ((endpNumber == UAC_IN_ENDPOINT) && (dir != 0)) {
@@ -2071,6 +2431,8 @@ Cy_USB_AppSetupEndpDmaParamsHs(cy_stc_usb_app_ctxt_t *pUsbApp,
 void Cy_USB_AppSetupEndpDmaParams (cy_stc_usb_app_ctxt_t *pUsbApp,
                                    uint8_t *pEndpDscr)
 {
+    DBG_APP_TRACE("Cy_USB_AppSetupEndpDmaParams Start\r\n");
+
     /* We always need to do SS setup so that we can get data from the LVDS interface. */
     Cy_USB_AppSetupEndpDmaParamsSs(pUsbApp, pEndpDscr);
 
@@ -2111,12 +2473,16 @@ void Cy_USB_AppConfigureEndp (cy_stc_usb_usbd_ctxt_t *pUsbdCtxt, uint8_t *pEndpD
     uint8_t interval = 0x00;
     cy_en_usbd_ret_code_t usbdRetCode;
 
+    DBG_APP_TRACE("Cy_USB_AppConfigureEndp Start\r\n");
     /* If it is not endpoint descriptor then return */
     if (!Cy_USBD_EndpDscrValid(pEndpDscr))
     {
+        DBG_APP_TRACE("Invalid EndpDscr\r\n");
         return;
     }
     Cy_USBD_GetEndpNumMaxPktDir(pEndpDscr, &endpNumber, &maxPktSize, &dir);
+    DBG_APP_TRACE("Cy_USBD_GetEndpNumMaxPktDir: endpNum:0x%x maxPktSize:0x%x dir:0x%x\r\n",
+                 endpNumber, maxPktSize, dir);
 
     if (dir)
     {
@@ -2127,6 +2493,8 @@ void Cy_USB_AppConfigureEndp (cy_stc_usb_usbd_ctxt_t *pUsbdCtxt, uint8_t *pEndpD
         endpDirection = CY_USB_ENDP_DIR_OUT;
     }
     Cy_USBD_GetEndpType(pEndpDscr, &endpType);
+
+    DBG_APP_TRACE("Cy_USBD_GetEndpType: endpType:0x%x\r\n", endpType);
 
     if ((CY_USB_ENDP_TYPE_ISO == endpType) || (CY_USB_ENDP_TYPE_INTR == endpType))
     {
@@ -2156,6 +2524,8 @@ void Cy_USB_AppConfigureEndp (cy_stc_usb_usbd_ctxt_t *pUsbdCtxt, uint8_t *pEndpD
     endpConfig.allowNakTillDmaRdy = false;
     endpConfig.interval = interval;
     usbdRetCode = Cy_USB_USBD_EndpConfig(pUsbdCtxt, endpConfig);
+    DBG_APP_TRACE("Cy_USB_USBD_EndpConfig: endpType:0x%x endpDirection:0x%x endpNumber:0x%x maxPktSize:0x%x isoPkts:0x%x burstSize:0x%x maxStream:0x%x interval:0x%x\r\n",
+                 endpType, endpDirection, endpNumber, maxPktSize, isoPkts, burstSize, maxStream, interval);
 
     /* Print status of the endpoint configuration to help debug. */
     DBG_APP_TRACE("#ENDPCFG: %d, %d\r\n", endpNumber, usbdRetCode);
@@ -2214,6 +2584,8 @@ void Cy_USB_AppSetCfgCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
         return;
     }
     numOfIntf = Cy_USBD_FindNumOfIntf(pActiveCfg);
+    DBG_APP_TRACE("NumOfIntf: %d\r\n", numOfIntf);
+
     if (numOfIntf == 0x00)
     {
         return;
@@ -2235,6 +2607,7 @@ void Cy_USB_AppSetCfgCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
             DBG_APP_INFO("numOfEndp 0\r\n");
             continue;
         }
+        DBG_APP_TRACE("NumOfEndp: %d\r\n", numOfEndp);
 
         pEndpDscr = Cy_USBD_GetEndpDscr(pUsbdCtxt, pIntfDscr);
         while (numOfEndp != 0x00)
@@ -2404,6 +2777,7 @@ void Cy_USB_AppBusSpeedCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtx
 {
     cy_stc_usb_app_ctxt_t *pUsbApp;
 
+    DBG_APP_TRACE("###BusSpeedCallback\r\n");
     pUsbApp = (cy_stc_usb_app_ctxt_t *)pAppCtxt;
     pUsbApp->devState = CY_USB_DEVICE_STATE_DEFAULT;
     pUsbApp->devSpeed = Cy_USBD_GetDeviceSpeed(pUsbdCtxt);
@@ -2527,13 +2901,29 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
                 epDir = ((wIndex & 0x80UL) ? (CY_USB_ENDP_DIR_IN) : (CY_USB_ENDP_DIR_OUT));
                 if ((epDir == CY_USB_ENDP_DIR_OUT) || ((wIndex & 0x7F) != pUsbApp->uvcInEpNum))
                 {
-                    /* For any EP other than the UVC streaming endpoint, just clear the STALL bit. */
-                    Cy_USB_USBD_EndpSetClearStall(pUsbdCtxt, ((uint32_t)wIndex & 0x7FUL),
-                            epDir, false);
-                    Cy_USBD_SendAckSetupDataStatusStage(pUsbdCtxt);
+                    if(wIndex == CY_U3P_USB_EP_DEBUG_CMD)
+                    {
+                        DBG_APP_TRACE ("Clear cmd feature request detected...\r\n");
+                        Cy_HBDma_Channel_Reset(pUsbApp->HDebugCmdOutChannel);
+                        Cy_USBD_FlushEndp(pUsbdCtxt, wIndex, CY_USB_ENDP_DIR_OUT);
+                        Cy_USBD_ResetEndp(pUsbdCtxt, wIndex, CY_USB_ENDP_DIR_OUT, false);
+                        Cy_USB_USBD_EndpSetClearStall(pUsbdCtxt, wIndex, CY_USB_ENDP_DIR_OUT, false);
+
+                        Cy_USBD_SendAckSetupDataStatusStage(pUsbdCtxt);
+                    } else 
+                    {
+                       DBG_APP_TRACE("Not UVC Streaming EP\r\n");
+                        /* For any EP other than the UVC streaming endpoint, just clear the STALL bit. */
+                        Cy_USB_USBD_EndpSetClearStall(pUsbdCtxt, ((uint32_t)wIndex & 0x7FUL),
+                                epDir, false);
+                        Cy_USBD_SendAckSetupDataStatusStage(pUsbdCtxt); 
+                    }
+
+                    
                 }
                 else
                 {
+                    DBG_APP_TRACE("UVC Streaming EP - Stop streaming\r\n");
 #if LVDS_LB_EN
                     /*
                      * We need to stop the loopback source channel first so that data does not accumulate on the
@@ -2593,6 +2983,8 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
         }
 
         DBG_APP_TRACE("UVC Class Requests\r\n");
+        DBG_APP_TRACE("bType:0x%x bTarget:0x%x bRequest:0x%x wValue:0x%x wIndex:0x%x wLength:0x%x\r\n",
+            bType, bTarget, bRequest, wValue, wIndex, wLength);
         /* Handle requests addressed to the Video Control interface. */
         if ((bTarget == CY_USB_CTRL_REQ_RECIPENT_INTF) && (CY_GET_LSB(wIndex) == CY_USB_UVC_INTERFACE_VC))
         {
@@ -2672,6 +3064,28 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
         }
 
         /* Don't try to stall the endpoint if we have already attempted data transfer. */
+
+        // add by lxj
+        // if ((bTarget == CY_USB_CTRL_REQ_RECIPENT_INTF) && (CY_GET_LSB(wIndex) == CY_FX_EP_DEBUG_CMD_SOCKET))
+        // {
+        //     DBG_APP_TRACE("CY_USB_CTRL_REQ_RECIPENT_INTF && CY_FX_EP_DEBUG_CMD_SOCKET\r\n");
+        //     /* Respond to VC_REQUEST_ERROR_CODE_CONTROL and stall every other request as this example does not support
+        //        any of the Video Control features */
+        //     if ((CY_GET_MSB(wIndex) == 0x00) && (wValue == CY_USB_UVC_VC_RQT_ERROR_CODE_CONTROL))
+        //     {
+        //         DBG_APP_INFO("UVC_RQT_STAT_INVALID_CTRL\r\n");
+        //         retStatus = Cy_USB_USBD_RecvEndp0Data(pUsbdCtxt, (uint8_t *)SetSelDataBuffer, wLength);
+        //         DBG_APP_INFO("SET_SEL: EP0 recv stat = %d, wLength:%d Data=%x:%x\r\n",
+        //                 retStatus, wLength, SetSelDataBuffer[0], SetSelDataBuffer[1]);
+        //         Cy_USBD_SendAckSetupDataStatusStage(pUsbdCtxt);
+        //         isReqHandled = true;
+
+        //         // 
+        //         // isReqHandled = true;
+        //         // Cy_USB_USBD_SendEndp0Data(pUsbdCtxt, (uint8_t *)Ep0TestBuffer, 0x01);
+        //     }
+        // }
+        
     }
 
     DBG_APP_TRACE("bRequest:%d wLength=%d\r\n", bRequest, wLength);

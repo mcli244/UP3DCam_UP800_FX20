@@ -140,27 +140,13 @@ const uint8_t DeviceQualDescriptor[] = {
 /* Standard super speed configuration descriptor */
 USB3_DESC_ATTRIBUTES uint8_t CyFxUSBSSConfigDscr[512];
 
-#define CY_U3P_USB_CONFIG_DESCR            (0x02)
-#define CY_U3P_USB_INTRFC_DESCR            (0x04)
-#define CY_U3P_USB_ENDPNT_DESCR            (0x05)
-#define CY_U3P_SS_EP_COMPN_DESCR           (0x30)
 
-#define CY_U3P_USB_EP_BULK                 (0x02)
-#define CY_FX_EP_IN_TYPE                   (0x80)  /* IN endpoint */
-#define CY_FX_EP_DEBUG_CMD_SOCKET       0x04    /* USB Producer socket 4 is used as the debug command pipe. */
-#define CY_FX_EP_DEBUG_RSP_SOCKET       0x04    /* USB Consumer socket 4 is used as the debug response pipe. */
-#define CY_FX_EP_DEBUG_CMD              (CY_FX_EP_DEBUG_CMD_SOCKET)                             /* EP 4 OUT */
-#define CY_FX_EP_DEBUG_RSP              (CY_FX_EP_DEBUG_RSP_SOCKET | CY_FX_EP_IN_TYPE)          /* EP 4 IN */
-
-#define CY_FX_EP_FPGA    /* 升级fpga端点 */
-#define CY_FX_EP_FPGA_UPGRADE           (0x05)                             						/* EP 5 OUT */
-#define CY_FX_EP_FPGA_UPGRADE_RSP       (0x05 | CY_FX_EP_IN_TYPE)          						/* EP 5 IN */
 
 const uint8_t SuperSpeedConfigDescr[] = {
     /* Configuration descriptor */
     0x09,                           /* Descriptor size */
     CY_U3P_USB_CONFIG_DESCR,        /* Configuration descriptor type */
-#ifdef CY_FX_EP_FPGA
+#ifdef CY_FX_EP_FPGA_UPGRADE_ENABLED
     0x53,0x00,                      /* Length of this descriptor and all sub descriptors */
 #else
     0x39, 0x00,
@@ -186,7 +172,7 @@ const uint8_t SuperSpeedConfigDescr[] = {
     CY_U3P_USB_INTRFC_DESCR,        /* Interface Descriptor type */
     0x00,                           /* Interface number */
     0x00,                           /* Alternate setting number */
-#ifdef CY_FX_EP_FPGA
+#ifdef CY_FX_EP_FPGA_UPGRADE_ENABLED
     0x05,                           /* Number of end points */
 #else
     0x03,
@@ -199,7 +185,7 @@ const uint8_t SuperSpeedConfigDescr[] = {
     /* Endpoint descriptor for consumer EP */
    0x07,                           /* Descriptor size */
    CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-   0x83,              				/* Endpoint address and description */
+   CY_U3P_USB_EP_STREAM_IN,           /* Endpoint address and description */
    CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
    0x00,0x04,                      /* Max packet size = 1024 bytes */
    0x00,                           /* Servicing interval for data transfers : 0 for Bulk */
@@ -214,7 +200,7 @@ const uint8_t SuperSpeedConfigDescr[] = {
    /* Endpoint descriptor for producer EP */
    	0x07,                           /* Descriptor size */
    	CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-   	CY_FX_EP_DEBUG_CMD,             /* Endpoint address and description */
+   	CY_U3P_USB_EP_DEBUG_CMD_OUT,          /* Endpoint address and description */
    	CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
    	0x00,0x04,                      /* Max packet size = 1024 bytes */
    	0x00,                           /* Servicing interval for data transfers : 0 for bulk */
@@ -229,7 +215,7 @@ const uint8_t SuperSpeedConfigDescr[] = {
    	/* Endpoint descriptor for consumer EP */
    	0x07,                           /* Descriptor size */
    	CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-   	CY_FX_EP_DEBUG_RSP,             /* Endpoint address and description */
+   	CY_U3P_USB_EP_DEBUG_CMD_IN,           /* Endpoint address and description */
    	CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
    	0x00,0x04,                      /* Max packet size = 1024 bytes */
    	0x00,                           /* Servicing interval for data transfers : 0 for Bulk */
@@ -241,12 +227,12 @@ const uint8_t SuperSpeedConfigDescr[] = {
    	0x00,                           /* Max streams for bulk EP = 0 (No streams) */
    	0x00,0x00                   /* Service interval for the EP : 0 for bulk */
 
-#ifdef CY_FX_EP_FPGA
+#ifdef CY_FX_EP_FPGA_UPGRADE_ENABLED
 // 20240911 add
 	/* Endpoint descriptor for producer EP */
 	,0x07,                           /* Descriptor size */
 	CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-	CY_FX_EP_FPGA_UPGRADE,             /* Endpoint address and description */
+	CY_U3P_USB_EP_FPGA_UPGRADE_OUT, /* Endpoint address and description */
 	CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
 	0x00,0x04,                      /* Max packet size = 1024 bytes */
 	0x00,                           /* Servicing interval for data transfers : 0 for bulk */
@@ -261,7 +247,7 @@ const uint8_t SuperSpeedConfigDescr[] = {
 	/* Endpoint descriptor for consumer EP */
 	0x07,                           /* Descriptor size */
 	CY_U3P_USB_ENDPNT_DESCR,        /* Endpoint descriptor type */
-	CY_FX_EP_FPGA_UPGRADE_RSP,             /* Endpoint address and description */
+	CY_U3P_USB_EP_FPGA_UPGRADE_IN,  /* Endpoint address and description */
 	CY_U3P_USB_EP_BULK,             /* Bulk endpoint type */
 	0x00,0x04,                      /* Max packet size = 1024 bytes */
 	0x00,                           /* Servicing interval for data transfers : 0 for Bulk */

@@ -200,6 +200,19 @@ struct cy_stc_usb_app_ctxt_
     cy_stc_usb_usbd_ctxt_t *pUsbdCtxt;
     cy_stc_hbdma_channel_t *hbBulkInChannel;
 
+    cy_stc_hbdma_channel_t *HDebugCmdInChannel;
+    cy_stc_hbdma_channel_t *HDebugCmdOutChannel;
+    cy_stc_hbdma_channel_t *HFpgaUpgradeInChannel;
+    cy_stc_hbdma_channel_t *HFpgaUpgradeOutChannel;
+    cy_stc_hbdma_channel_t *HStreamInChannel;
+    cy_stc_hbdma_channel_t *HStreamOutChannel;
+    uint8_t debugCmdInEpNum; 
+    uint8_t debugCmdOutEpNum; 
+    uint8_t fpgaUpgradeInEpNum;
+    uint8_t fpgaUpgradeOutEpNum;
+    uint8_t streamInEpNum;
+    uint8_t streamOutEpNum;
+
     /* UVC specific fields. */
     uint8_t uvcInEpNum;                         /** Index of UVC streaming endpoint. */
     uint8_t uvcPendingBufCnt;                   /** Number of data buffers which are pending to be streamed. */

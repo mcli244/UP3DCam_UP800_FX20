@@ -107,6 +107,36 @@ extern "C" {
 #define CY_USB_UVC_INTERFACE_VC                    (0)                     /* Video Control interface id. */
 #define CY_USB_UVC_INTERFACE_VS                    (1)                     /* Video Streaming interface id. */
 
+#define CY_U3P_USB_CONFIG_DESCR            (0x02)
+#define CY_U3P_USB_INTRFC_DESCR            (0x04)
+#define CY_U3P_USB_ENDPNT_DESCR            (0x05)
+#define CY_U3P_SS_EP_COMPN_DESCR           (0x30)
+
+#define CY_U3P_USB_EP_ISO                  (0x01)  /* Isochronous endpoint */
+#define CY_U3P_USB_EP_BULK                 (0x02)  /* Bulk endpoint */
+#define CY_U3P_USB_EP_CMD                  (0x04)  /* Command endpoint */
+
+#define CY_FX_EP_IN_TYPE                   (0x80)  /* IN endpoint */
+
+// Stream -- EP3
+#define CY_U3P_USB_EP_STREAM               (0x03)
+#define CY_U3P_USB_EP_STREAM_OUT           (CY_U3P_USB_EP_STREAM)
+#define CY_U3P_USB_EP_STREAM_IN            (CY_FX_EP_IN_TYPE | CY_U3P_USB_EP_STREAM_OUT)
+
+// CMD -- EP4
+#define CY_U3P_USB_EP_DEBUG_CMD                  (0x04)
+#define CY_U3P_USB_EP_DEBUG_CMD_OUT              (CY_U3P_USB_EP_DEBUG_CMD)
+#define CY_U3P_USB_EP_DEBUG_CMD_IN               (CY_FX_EP_IN_TYPE | CY_U3P_USB_EP_DEBUG_CMD_OUT)
+
+// FPGA_UPGRADE -- EP5
+#define CY_FX_EP_FPGA_UPGRADE_ENABLED
+
+#if defined(CY_FX_EP_FPGA_UPGRADE_ENABLED)
+#define CY_U3P_USB_EP_FPGA_UPGRADE         (0x05)
+#define CY_U3P_USB_EP_FPGA_UPGRADE_OUT     (CY_U3P_USB_EP_FPGA_UPGRADE)
+#define CY_U3P_USB_EP_FPGA_UPGRADE_IN      (CY_FX_EP_IN_TYPE | CY_U3P_USB_EP_FPGA_UPGRADE_OUT)
+#endif
+
 #define CY_USB_UVC_SET_REQ_TYPE                    (uint8_t)(0x21)         /* UVC interface SET request type */
 #define CY_USB_UVC_GET_REQ_TYPE                    (uint8_t)(0xA1)         /* UVC Interface GET request type */
 #define CY_USB_UVC_GET_CUR_REQ                     (uint8_t)(0x81)         /* UVC GET_CUR request */
