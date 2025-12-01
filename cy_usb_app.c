@@ -862,6 +862,14 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
         hexdump("SET_CUR commitctrl Data:", cy_uvc_commitctrl, wLength);
 
         cy_uvc_currentFrameIndex = cy_uvc_commitctrl[3];
+        if (wValue == CY_USB_UVC_VC_RQT_ERROR_CODE_CONTROL){
+            DBG_APP_TRACE("CY_USB_UVC_VC_RQT_ERROR_CODE_CONTROL\r\n");
+            // TODO: lxj reset fpga
+            uint8_t state = cy_uvc_commitctrl[0];
+            DBG_APP_INFO("### Warning FPGA Reset State:%x Do nothing!!\r\n", state);
+
+            cy_uvc_currentFrameIndex = 0xff; // invalid frame index
+        }
         DBG_APP_TRACE("SET_CUR cy_uvc_currentFrameIndex:%x\r\n", cy_uvc_currentFrameIndex);
 
         /* Reset the Counter */
@@ -1704,6 +1712,7 @@ void Cy_UVC_HbDmaCb(
 {
     cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)userCtx;
 
+    DBG_APP_INFO("### UVC DMA Callback Invoked type:%d\r\n", type);
     if (type == CY_HBDMA_CB_PROD_EVENT)
     {
         /* Video streamer application enable */
@@ -1745,6 +1754,44 @@ void Cy_debug_cmd_HbDmaCb(
         void *userCtx)
 {
     cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)userCtx;
+
+    DBG_APP_INFO("### Debug Cmd DMA Callback Invoked type:%d\r\n", type);
+    switch (type)
+    {
+    case CY_HBDMA_CB_XFER_CPLT:              /**< Transfer completed. */
+        break;
+    case CY_HBDMA_CB_PROD_EVENT:             /**< Buffer received from producer. */
+        DBG_APP_INFO("### Debug Cmd DMA Produce Event\r\n");
+        cy_en_hbdma_mgr_status_t hbDmaStatus;
+        cy_stc_hbdma_buff_status_t bufStatus;
+        hbDmaStatus = Cy_HBDma_Channel_GetBuffer(handle, &bufStatus);
+        if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS)
+        {
+            DBG_APP_ERR("Cy_debug_cmd_HbDmaCb GetBuffer Error\r\n");
+        }else{
+            DBG_APP_INFO("Cy_debug_cmd_HbDmaCb GetBuffer Success bufStatus.count:%d\r\n", bufStatus.count);
+            hexdump("buffer", bufStatus.pBuffer, bufStatus.count);
+        }
+        
+        hbDmaStatus = Cy_HBDma_Channel_DiscardBuffer(handle, &bufStatus); 
+        if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS)
+        {
+            DBG_APP_ERR("Cy_debug_cmd_HbDmaCb DiscardBuffer Error\r\n");
+        }else{
+            DBG_APP_INFO("Cy_debug_cmd_HbDmaCb DiscardBuffer Success bufStatus.count:%d\r\n", bufStatus.count);
+        }
+        break;
+    case CY_HBDMA_CB_CONS_EVENT:             /**< Buffer drained by the consumer. */
+        break;
+    case CY_HBDMA_CB_ERROR:                  /**< DMA transfer error raised by the adapter. */
+        break;
+    case CY_HBDMA_CB_SUSPENDED:               /**< DMA transfer has been suspended. */
+        break;
+    
+    default:
+        break;
+    }
+
 
     if(pbufStat != NULL)
         DBG_APP_INFO("Cy_debug_cmd_HbDmaCb type=%d pbufStat->count:%d\r\n", type, pbufStat->count);
@@ -1917,8 +1964,9 @@ static int stream_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
         dmaConfig.cb           = Cy_UVC_HbDmaCb;                                                 /* HB-DMA callback */
         dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
         dmaConfig.intrEnable   = LVDSSS_LVDS_ADAPTER_DMA_SCK_INTR_PRODUCE_EVENT_Msk |
-                                     LVDSSS_LVDS_ADAPTER_DMA_SCK_INTR_CONSUME_EVENT_Msk;
-        
+                                     LVDSSS_LVDS_ADAPTER_DMA_SCK_INTR_CONSUME_EVENT_Msk | 
+                                     USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_TRANS_DONE_Msk;
+        dmaConfig.endpAddr     = endpNumber | CY_USB_ENDP_DIR_IN;
         dmaConfig.prodHdrSize  = CY_USB_UVC_MAX_HEADER;
         dmaConfig.prodBufSize  = GET_DMA_BUFFER_SIZE_FOR_FPGA(dmaConfig.size);
     } else{
@@ -1991,10 +2039,13 @@ static int debug_cmd_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
         dmaConfig.prodBufSize  = dmaConfig.size;
         dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
         dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
-        dmaConfig.intrEnable   = 0;
+        dmaConfig.intrEnable     =
+            (USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_CONSUME_EVENT_Msk |
+            USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_TRANS_DONE_Msk);
         dmaConfig.cb           = Cy_debug_cmd_HbDmaCb;                                                 /* HB-DMA callback */
         dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
         dmaConfig.prodHdrSize  = 0;
+        dmaConfig.endpAddr     = endpNumber | CY_USB_ENDP_DIR_IN;
         mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
             &(pUsbApp->endpInDma[endpNumber].hbDmaChannel),
             &dmaConfig);
@@ -2021,11 +2072,12 @@ static int debug_cmd_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
         dmaConfig.prodBufSize  = dmaConfig.size;
         dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
         dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
-        dmaConfig.intrEnable   = 0;
+        dmaConfig.intrEnable     = USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_PRODUCE_EVENT_Msk |
+                                   USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_TRANS_DONE_Msk;
         dmaConfig.cb           = Cy_debug_cmd_HbDmaCb;                                                 /* HB-DMA callback */
         dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
         dmaConfig.prodHdrSize  = 0;
-
+        dmaConfig.endpAddr     = endpNumber;
         mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
             &(pUsbApp->endpOutDma[endpNumber].hbDmaChannel),
             &dmaConfig);
@@ -2085,11 +2137,13 @@ static int fpga_upgrade_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
         dmaConfig.prodBufSize  = dmaConfig.size;
         dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
         dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
-        dmaConfig.intrEnable   = 0;
+        dmaConfig.intrEnable     =
+            (USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_CONSUME_EVENT_Msk |
+            USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_TRANS_DONE_Msk);
         dmaConfig.cb           = Cy_fpga_upgrade_HbDmaCb;                                                 /* HB-DMA callback */
         dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
         dmaConfig.prodHdrSize  = 0;
-
+        dmaConfig.endpAddr     = endpNumber | CY_USB_ENDP_DIR_IN;
         mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
             &(pUsbApp->endpInDma[endpNumber].hbDmaChannel),
             &dmaConfig);
@@ -2115,7 +2169,9 @@ static int fpga_upgrade_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
         dmaConfig.prodBufSize  = dmaConfig.size;
         dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
         dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */
-        dmaConfig.intrEnable   = 0;
+        dmaConfig.intrEnable     = USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_PRODUCE_EVENT_Msk |
+                                   USB32DEV_ADAPTER_DMA_SCK_INTR_MASK_TRANS_DONE_Msk;
+        dmaConfig.endpAddr     = endpNumber;
         dmaConfig.cb           = Cy_fpga_upgrade_HbDmaCb;                                                 /* HB-DMA callback */
         dmaConfig.userCtx      = (void *)pUsbApp;                                 /* Pass the application context as user context. */
         dmaConfig.prodHdrSize  = 0;
@@ -3107,25 +3163,17 @@ void Cy_USB_AppSetupCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt,
         // add by lxj
         if ((bTarget == CY_USB_CTRL_REQ_RECIPENT_INTF) && (CY_GET_LSB(wIndex) == CY_U3P_USB_EP_DEBUG_CMD))
         {
+			cy_en_hbdma_mgr_status_t dmaStatus;
             if ((CY_GET_MSB(wIndex) == 0x00) && (wValue == CY_USB_UVC_VC_RQT_ERROR_CODE_CONTROL))
             {
                 DBG_APP_INFO("Debug CMD OUT Request\r\n");
-                cy_stc_hbdma_buff_status_t buf;
-                cy_en_hbdma_mgr_status_t ret;
-                ret = Cy_HBDma_Channel_GetBuffer(pUsbApp->HDebugCmdOutChannel, &buf);
-                if (ret != CY_HBDMA_MGR_SUCCESS) {
-                    DBG_APP_ERR("HDebugCmdOutChannel Cy_HBDma_Channel_GetBuffer failed 0x%x\r\n", ret);
-                } else {
-                    hexdump("Debug CMD OUT Buffer Data:", buf.pBuffer, buf.count);
                 
-                    // process_data(buf.buffer, buf.dataSize);
-                    ret = Cy_HBDma_Channel_CommitBuffer(pUsbApp->HDebugCmdOutChannel, &buf);
-                    if( ret != CY_HBDMA_MGR_SUCCESS) {
-                        DBG_APP_ERR("Cy_HBDma_Channel_CommitBuffer failed 0x%x\r\n", ret);
-                    }
-                }
-            
-                Cy_USBD_SendAckSetupDataStatusStage(pUsbdCtxt);
+                // connect to UVC processing task
+                xMsg.type    = CY_USB_UVC_DEVICE_SET_CUR_RQT;
+                xMsg.data[0] = wLength;
+                xMsg.data[1] = wValue;
+                xQueueSendFromISR(pUsbApp->uvcMsgQueue, &(xMsg), &(xHigherPriorityTaskWoken));
+
                 isReqHandled = true;
             }
         }
