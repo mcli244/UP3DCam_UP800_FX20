@@ -1712,7 +1712,6 @@ void Cy_UVC_HbDmaCb(
 {
     cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)userCtx;
 
-    DBG_APP_INFO("### UVC DMA Callback Invoked type:%d\r\n", type);
     if (type == CY_HBDMA_CB_PROD_EVENT)
     {
         /* Video streamer application enable */
@@ -1747,6 +1746,26 @@ void Cy_UVC_HbDmaCb(
 
 } /* end of function  */
 
+#define I2C_TRANSFER_DIR_READ		0
+#define I2C_TRANSFER_DIR_WRITE		1
+
+#define I2C_ACK						(0xAA)
+#define I2C_ACK_ERR					(0x01)
+#define I2C_HEAD_LEN				(6)//1B R/W/ACK = 1B addr + 2B reg + 2B data len
+struct i2c_msg
+{
+	uint8_t rw;
+	uint8_t ack;
+	uint8_t addr;
+	uint8_t reg_h;
+	uint8_t reg_l;
+	uint8_t dlen_h;
+	uint8_t dlen_l;
+	uint8_t data;
+};
+
+uint8_t         *glDebugRspBuffer; 
+
 void Cy_debug_cmd_HbDmaCb(
         cy_stc_hbdma_channel_t *handle,
         cy_en_hbdma_cb_type_t type,
@@ -1771,14 +1790,47 @@ void Cy_debug_cmd_HbDmaCb(
         }else{
             DBG_APP_INFO("Cy_debug_cmd_HbDmaCb GetBuffer Success bufStatus.count:%d\r\n", bufStatus.count);
             hexdump("buffer", bufStatus.pBuffer, bufStatus.count);
+            // TODO: lxj HOST --> FX20 ---> I2C ---> FPGA
+            DBG_APP_INFO("### Waning Do noting TODO: lxj HOST --> FX20 ---> I2C ---> FPGA\r\n");
+            struct i2c_msg* msg = (struct i2c_msg*)bufStatus.pBuffer;
+            DBG_APP_INFO("rw:%s addr:0x%x reg:0x%x dat_len:%d\r\n", 
+                (msg->rw == I2C_TRANSFER_DIR_READ) ? "R":"W", msg->addr, msg->reg_h<<8|msg->reg_l, msg->dlen_h<<8|msg->dlen_l);
+            if(msg->rw == I2C_TRANSFER_DIR_READ)
+            {
+                // apiRetStatus = sensor_read (msg->addr,msg->reg_h,msg->reg_l,(((uint16_t)msg->dlen_h << 8) | msg->dlen_l),&msg->data);
+            }
+            else /* i2c write */
+            {
+                // apiRetStatus = sensor_write(msg->addr,msg->reg_h,msg->reg_l,(((uint16_t)msg->dlen_h << 8) | msg->dlen_l),&msg->data);
+            }
+            msg->ack = I2C_ACK;
         }
         
+        memcpy(glDebugRspBuffer, bufStatus.pBuffer, bufStatus.count);
+
         hbDmaStatus = Cy_HBDma_Channel_DiscardBuffer(handle, &bufStatus); 
         if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS)
         {
             DBG_APP_ERR("Cy_debug_cmd_HbDmaCb DiscardBuffer Error\r\n");
         }else{
             DBG_APP_INFO("Cy_debug_cmd_HbDmaCb DiscardBuffer Success bufStatus.count:%d\r\n", bufStatus.count);
+
+            // response back to host
+            Cy_HBDma_Channel_WaitForSendCplt(pAppCtxt->HDebugCmdInChannel, pAppCtxt->debugCmdInEpNum);
+
+            // Cy_HBDma_Channel_GetBuffer(pAppCtxt->HDebugCmdInChannel, &bufStatus);
+            bufStatus.pBuffer   = glDebugRspBuffer;
+            bufStatus.count     = bufStatus.count;
+            bufStatus.status    = 0;
+            hbDmaStatus = Cy_HBDma_Channel_CommitBuffer(pAppCtxt->HDebugCmdInChannel, &bufStatus);
+            if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS)
+            {
+                DBG_APP_ERR("Cy_debug_cmd_HbDmaCb CommitBuffer Error\r\n");
+            }else{
+                DBG_APP_INFO("Cy_debug_cmd_HbDmaCb CommitBuffer Success bufStatus.count:%d\r\n", bufStatus.count);
+            }
+
+
         }
         break;
     case CY_HBDMA_CB_CONS_EVENT:             /**< Buffer drained by the consumer. */
@@ -2049,6 +2101,12 @@ static int debug_cmd_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
         mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
             &(pUsbApp->endpInDma[endpNumber].hbDmaChannel),
             &dmaConfig);
+        
+        glDebugRspBuffer = (uint8_t *)Cy_HBDma_BufMgr_Alloc (&HBW_BufMgr, 1024);
+        if (glDebugRspBuffer == NULL)
+        {
+            DBG_APP_ERR("Failed to allocate memory for debug buffer\r\n");
+        }
 
     } else{
         pUsbApp->debugCmdOutEpNum = endpNumber;
