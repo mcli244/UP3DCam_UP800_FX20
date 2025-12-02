@@ -94,7 +94,7 @@ extern "C" {
 #endif
 
 #define CY_USB_UVC_STREAM_BUF_COUNT                (3)         /* UVC Buffer count */
-#define CY_USB_UVC_MAX_HEADER                      (32)        /* Maximum number of header bytes in UVC */
+#define CY_USB_UVC_MAX_HEADER                      (0)        /* Maximum number of header bytes in UVC */
 #define CY_USB_UVC_HEADER_DEFAULT_BFH              (0x8C)      /* Default BFH(Bit Field Header) for the UVC Header */
 
 #define CY_USB_UVC_MAX_PROBE_SETTING               (34)        /* Maximum number of bytes in Probe Control */
@@ -239,7 +239,7 @@ extern "C" {
 #define USB3_DESC_ATTRIBUTES __attribute__ ((section(".descSection"), used)) __attribute__ ((aligned (32)))
 #define HBDMA_BUF_ATTRIBUTES __attribute__ ((section(".hbBufSection"), used)) __attribute__ ((aligned (32)))
 
-#define UVC_STREAM_ENDPOINT                        (0x01)          /* IN endpoint used for UVC video stream. */
+#define UVC_STREAM_ENDPOINT                        (0x03)          /* IN endpoint used for UVC video stream. */
 #define UVC_CONTROL_ENDPOINT                       (0x02)          /* IN endpoint used for UVC control interface. */
 
 #define UVC_CONTROL_INTF_NUM                       (0x00)          /* Index of UVC control interface. */

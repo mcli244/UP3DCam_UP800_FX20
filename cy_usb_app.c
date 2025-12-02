@@ -48,10 +48,14 @@
 uint16_t cy_uvc_commitLength = 0, cy_uvc_buffer_counter = 1;
 
 /* Default Frame Index is  1080P  as 1st index */
-uint16_t cy_uvc_currentFrameIndex = CY_USB_UVC_SS_1080P_FRAME_INDEX;
-uint16_t cy_usb_full_buffer_no = CY_USB_FULL_BUFFER_NO_1920_1080;
-uint16_t cy_usb_no_bytes_last_buffer = CY_USB_NO_BYTE_LAST_BUFFER_1920_1080;
-uint16_t cy_usb_colorbar_size = COLORBAR_BAND_COUNT_1080P;
+// uint16_t cy_uvc_currentFrameIndex = CY_USB_UVC_SS_1080P_FRAME_INDEX;
+// uint16_t cy_usb_full_buffer_no = CY_USB_FULL_BUFFER_NO_1920_1080;
+// uint16_t cy_usb_no_bytes_last_buffer = CY_USB_NO_BYTE_LAST_BUFFER_1920_1080;
+// uint16_t cy_usb_colorbar_size = COLORBAR_BAND_COUNT_1080P;
+uint16_t cy_uvc_currentFrameIndex = CY_USB_UVC_SS_480P_FRAME_INDEX;
+uint16_t cy_usb_full_buffer_no = CY_USB_FULL_BUFFER_NO_SS_640_480;
+uint16_t cy_usb_no_bytes_last_buffer = CY_USB_NO_BYTE_LAST_BUFFER_SS_640_480;
+uint16_t cy_usb_colorbar_size = COLORBAR_BAND_COUNT_480P;
 
 bool glIsFPGARegConfigured = false;
 static volatile bool cy_uvc_IsApplnActive = false;
@@ -131,7 +135,7 @@ void hexdump(const char *prefix ,const void *data, size_t size) {
 static cy_en_hbdma_mgr_status_t Cy_UVC_AppStart(cy_stc_usb_app_ctxt_t *pAppCtxt,uint32_t format_index, uint32_t frame_index, uint16_t DeviceIndex)
 {
     cy_en_hbdma_mgr_status_t mgrStatus = CY_HBDMA_MGR_SUCCESS;
-    DBG_APP_INFO("AppStart\r\n");
+    DBG_APP_INFO("AppStart format_index:%d frame_index:%d DeviceIndex:%d\r\n", format_index, frame_index, DeviceIndex);
 
     if (DEVICE0_OFFSET == DeviceIndex)
     {
@@ -646,18 +650,23 @@ void Cy_UVC_AppAddHeader(
     uint8_t frameInd   /* EOF or normal frame indication */
 )
 {
-    /* Copy header to buffer */
-    memcpy(buffer_p, (uint8_t *)cy_uvc_header, CY_USB_UVC_MAX_HEADER);
+    // memcpy(buffer_p, (uint8_t *)cy_uvc_header, CY_USB_UVC_MAX_HEADER);
+    // buffer_p[0] = 0xA5;
+    // buffer_p[1] = 0x12;
+    // buffer_p[2] = 0X34;
+    // buffer_p[3] = 0xA5;
+    // /* Copy header to buffer */
+    // memcpy(buffer_p, (uint8_t *)cy_uvc_header, CY_USB_UVC_MAX_HEADER);
 
-    /* Check if last packet of the frame. */
-    if (frameInd == CY_USB_UVC_HEADER_EOF)
-    {
-        /* Modify UVC header to toggle Frame ID */
-        cy_uvc_header[1] ^= CY_USB_UVC_HEADER_FRAME_ID;
+    // /* Check if last packet of the frame. */
+    // if (frameInd == CY_USB_UVC_HEADER_EOF)
+    // {
+    //     /* Modify UVC header to toggle Frame ID */
+    //     cy_uvc_header[1] ^= CY_USB_UVC_HEADER_FRAME_ID;
 
-        /* Indicate End of Frame in the buffer */
-        buffer_p[1] |= CY_USB_UVC_HEADER_EOF;
-    }
+    //     /* Indicate End of Frame in the buffer */
+    //     buffer_p[1] |= CY_USB_UVC_HEADER_EOF;
+    // }
 } /* end of function */
 
 /*****************************************************************************
@@ -910,7 +919,11 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
 
                 default:
                     DBG_APP_ERR("Invalid frame index: %d\r\n", cy_uvc_currentFrameIndex);
-                    cy_uvc_currentFrameIndex = CY_USB_UVC_SS_1080P_FRAME_INDEX;
+                    cy_uvc_currentFrameIndex = CY_USB_UVC_SS_480P_FRAME_INDEX;
+                    cy_usb_full_buffer_no = CY_USB_FULL_BUFFER_NO_SS_640_480;
+                    cy_usb_colorbar_size = COLORBAR_BAND_COUNT_480P;
+                    cy_usb_no_bytes_last_buffer = CY_USB_NO_BYTE_LAST_BUFFER_SS_640_480;
+                    pAppCtxt->curFrameSize = CY_UVC_480P_FRAME_SIZE;
                     break;
             }
         }
@@ -944,16 +957,29 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
         if (wValue == CY_USB_UVC_VS_COMMIT_CONTROL)
         {
             DBG_APP_TRACE("CY_USB_UVC_VS_COMMIT_CONTROL\r\n");
-
-            /* Reset the Counter */
-            cy_uvc_buffer_counter = 1;
-            status = Cy_UVC_AppStart(pAppCtxt,cy_uvc_commitctrl[2],cy_uvc_commitctrl[3], DEVICE0_OFFSET);
-            if(status == CY_HBDMA_MGR_SUCCESS)
+            if(cy_uvc_commitctrl[0] == 0)   // stream off
             {
-                /* Notify the task that Channel enable complete. */
-                xMsg.type = CY_USB_UVC_VIDEO_STREAMING_START;
-                xQueueSendFromISR(pAppCtxt->uvcMsgQueue, &(xMsg), &(xHigherPriorityTaskWoken));
+                xMsg.type = CY_USB_UVC_VIDEO_STREAM_STOP_EVENT;
+                xMsg.data[0] = 3;
+                status = xQueueSendFromISR(pAppCtxt->uvcMsgQueue, &(xMsg), &(xHigherPriorityTaskWoken));
+                ASSERT_NON_BLOCK(pdTRUE == status,status);
+                // Cy_USBD_SendACkSetupDataStatusStage(pUsbdCtxt);
             }
+            else
+            {   
+                /* Reset the Counter */
+                cy_uvc_buffer_counter = 1;
+                // status = Cy_UVC_AppStart(pAppCtxt,cy_uvc_commitctrl[2],cy_uvc_commitctrl[3], DEVICE0_OFFSET);
+                status = Cy_UVC_AppStart(pAppCtxt, 0, CY_USB_UVC_SS_480P_FRAME_INDEX, DEVICE0_OFFSET);
+                if(status == CY_HBDMA_MGR_SUCCESS)
+                {
+                    /* Notify the task that Channel enable complete. */
+                    xMsg.type = CY_USB_UVC_VIDEO_STREAMING_START;
+                    xQueueSendFromISR(pAppCtxt->uvcMsgQueue, &(xMsg), &(xHigherPriorityTaskWoken));
+                }
+            }
+
+            
         }
     }
     else
