@@ -877,7 +877,8 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
             uint8_t state = cy_uvc_commitctrl[0];
             DBG_APP_INFO("### Warning FPGA Reset State:%x Do nothing!!\r\n", state);
 
-            cy_uvc_currentFrameIndex = 0xff; // invalid frame index
+            // cy_uvc_currentFrameIndex = 0xff; // invalid frame index
+            cy_uvc_currentFrameIndex = 2; // invalid frame index
         }
         DBG_APP_TRACE("SET_CUR cy_uvc_currentFrameIndex:%x\r\n", cy_uvc_currentFrameIndex);
 
@@ -970,7 +971,7 @@ void Cy_UVC_AppSetCurRqtHandler (cy_stc_usb_app_ctxt_t *pAppCtxt, uint16_t wLeng
                 /* Reset the Counter */
                 cy_uvc_buffer_counter = 1;
                 // status = Cy_UVC_AppStart(pAppCtxt,cy_uvc_commitctrl[2],cy_uvc_commitctrl[3], DEVICE0_OFFSET);
-                status = Cy_UVC_AppStart(pAppCtxt, 0, CY_USB_UVC_SS_480P_FRAME_INDEX, DEVICE0_OFFSET);
+                status = Cy_UVC_AppStart(pAppCtxt, 0, CY_USB_UVC_SS_4K_FRAME_INDEX, DEVICE0_OFFSET);
                 if(status == CY_HBDMA_MGR_SUCCESS)
                 {
                     /* Notify the task that Channel enable complete. */

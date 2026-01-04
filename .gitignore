@@ -156,3 +156,4 @@ ehthumbs_vista.db
 #Include the bootloader binary
 !bootloader/bin/fx_bl_cm0p.hex
 .ninja_log
+.cache
