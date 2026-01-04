@@ -44,30 +44,15 @@ extern "C" {
 /* TODO: LAB1-6: Change USB speed to USB Gen2 (CY_USBD_USB_DEV_SS_GEN2) */
 #define USB_CONN_TYPE                   (CY_USBD_USB_DEV_SS_GEN2)
 
-/*Audio Macros*/
-/* TODO: LAB4-1: Enable Audio (USB Audio Class Interface) */
-#define CY_AUDIO_ENABLE						        (0)
-
-#define STEREO_ENABLE						        (1)
-#define UAC_IN_ENDPOINT                             (0x03)          /* IN endpoint used for UAC audio stream. */
-#define UAC_CONTROL_INTF_NUM                        (0x02)          /* Index of UAC control interface. */
-#define UAC_STREAM_INTF_NUM                         (0x03)          /* Index of UAC stream interface. */
-
 /* Number of buffers used for PDM data transfer. */ 
 #define PDM_APP_BUFFER_CNT              		    (4u)
 #define CY_USB_PDM_MSG_READ_COMPLETE                (0x20)
 #define CY_USB_PDM_MSG_WRITE_COMPLETE               (0x21)
 #define UAC_EP_MAX_PKT_SIZE                         (192)           /* Max. packet size for audio streaming EP. */
 
-#if CY_AUDIO_ENABLE
-#define CY_AUDIO_INTERFACE_LENGTH_SS                (0x69)
-#define CY_AUDIO_INTERFACE_LENGTH_HS                (0x63)
-#define CY_NUM_INTERFACES_UAC                       (2)
-#else
 #define CY_AUDIO_INTERFACE_LENGTH_SS                (0)
 #define CY_AUDIO_INTERFACE_LENGTH_HS                (0)
 #define CY_NUM_INTERFACES_UAC                       (0)
-#endif /*CY_AUDIO_ENABLE*/
 
 #if STEREO_ENABLE
 #define UAC_XFER_BUF_SIZE                           (UAC_EP_MAX_PKT_SIZE * 2)
@@ -232,21 +217,7 @@ struct cy_stc_usb_app_ctxt_
     TimerHandle_t vbusDebounceTimer;            /** VBus change debounce timer handle. */
     uint32_t *pUsbEvtLogBuf;
     TimerHandle_t evtLogTimer;                  /** Timer to print eventLog. */
-#if CY_AUDIO_ENABLE
-    /* UAC interface specific fields. */
-    cy_stc_hbdma_channel_t *pPDMToUsbChn;       /** PDM to USB DMA channel handle. */
-    uint8_t *pPDMRxBuffer[PDM_APP_BUFFER_CNT];  /** Pointer of buffers to read PDM data into. */
-    uint16_t pdmRxDataLen[PDM_APP_BUFFER_CNT];  /** Amount of data in each PDM RX buffer. */
-    uint8_t  pdmRxBufIndex;                     /** Index of current PDM read buffer. */
-    uint8_t  nxtAudioTxBufIndex;                /** Index of next audio buffer to be sent on USB EP. */
-    uint8_t  pdmRxFreeBufCount;                 /** Number of free PDM RX buffers. */
-    bool     pdmInXferPending;                  /** Whether a write has been queued on IN EP. */
-    uint8_t  pdmPendingDmaFlag;                 /** Flag indicating whether DMA transfer is pending on
-                                                    each PDM RX channel. */
-    TaskHandle_t  uacAppTaskHandle;             /** Handle to the UAC application task. */
-    QueueHandle_t uacMsgQueue;                  /** Handle to UAC application message queue. */
-    TimerHandle_t pdmActivateTimer;             /** Handle of timer used to activate PDM channels. */
-#endif /* CY_AUDIO_ENABLE */
+
     TimerHandle_t fpsTimer;
     uint8_t fpgaVersion;
     uint8_t glpassiveSerialMode;

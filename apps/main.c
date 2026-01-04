@@ -1224,9 +1224,6 @@ int main (void)
     /* Enable Debug logs */
     Cy_DebugEnable();
 
-#if CY_AUDIO_ENABLE
-    Cy_PDM_AppMxPdmInit();
-#endif /* CY_AUDIO_ENABLE */
     /* Initialize contexts */
     Cy_InitializeContext();
 

@@ -732,20 +732,6 @@ Cy_USB_AppDisableEndpDma (cy_stc_usb_app_ctxt_t *pAppCtxt)
             Cy_USBD_FlushEndp(pAppCtxt->pUsbdCtxt, pAppCtxt->uvcInEpNum, CY_USB_ENDP_DIR_IN);
         }
     }
-
-#if CY_AUDIO_ENABLE
-    if (pAppCtxt->pPDMToUsbChn != NULL) {
-        Cy_HBDma_Channel_Disable(pAppCtxt->pPDMToUsbChn);
-        Cy_HBDma_Channel_Destroy(pAppCtxt->pPDMToUsbChn);
-        pAppCtxt->pPDMToUsbChn = NULL;
-
-        /* Flush the EPM in case of USB 3.x connection. */
-        if (pAppCtxt->devSpeed >= CY_USBD_USB_DEV_SS_GEN1) {
-            Cy_USBD_FlushEndp(pAppCtxt->pUsbdCtxt, UAC_IN_ENDPOINT, CY_USB_ENDP_DIR_IN);
-        }
-    }
-#endif /* CY_AUDIO_ENABLE */
-
 }
 
 /*****************************************************************************
@@ -1391,10 +1377,6 @@ void Cy_USB_AppInit(cy_stc_usb_app_ctxt_t *pAppCtxt,
             return;
         }
 
-#if CY_AUDIO_ENABLE
-        Cy_UAC_AppInit(pAppCtxt);
-#endif /* CY_AUDIO_ENABLE */
-
         pAppCtxt->vbusDebounceTimer = xTimerCreate("VbusDebounceTimer", 200, pdFALSE,
                 (void *)pAppCtxt, Cy_USB_VbusDebounceTimerCb);
         if (pAppCtxt->vbusDebounceTimer == NULL) {
@@ -1952,57 +1934,6 @@ void Cy_HbDma_LoopbackCb (cy_stc_hbdma_channel_t *handle,
 }
 #endif /* LVDS_LB_EN */
 
-
-
-#if CY_AUDIO_ENABLE
-/*****************************************************************************
- * Function Name: Cy_UAC_HbDmaCb
- ******************************************************************************
- * Summary:
- *  Callback function to manage data transfers on the USB Audio Class endpoint
- *  in USB 3.x connections.
- *
- * Parameters:
- *  \param handle
- *  Pointer to the DMA channel associated with the endpoint.
- *
- *  \param type
- *  Type of callback event
- *
- *  \param pbufStat
- *  Event specific data
- *
- *  \param userCtx
- * User context data to be de-referenced to obtain the application context.
- *
- * Return:
- *  void
- *****************************************************************************/
-static void Cy_UAC_HbDmaCb (cy_stc_hbdma_channel_t *handle,
-                          cy_en_hbdma_cb_type_t type,
-                          cy_stc_hbdma_buff_status_t *pbufStat,
-                          void *userCtx)
-{
-    cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)userCtx;
-
-    /* As this is an IN endpoint, only consume events are expected. */
-    if (type == CY_HBDMA_CB_CONS_EVENT)
-    {
-        /* Data has been consumed on USB side and buffer is free now. If all buffers
-         * were full previously, we can queue a read operation using the newly freed
-         * buffer.
-         */
-        if (pAppCtxt->pdmRxFreeBufCount == 0)
-        {
-            /* Queue read from the PDM RX FIFO into the next DMA buffer. */
-            Cy_PDM_AppQueueRead(pAppCtxt, 96);
-        }
-
-        pAppCtxt->pdmRxFreeBufCount++;
-    }
-}
-#endif /* CY_AUDIO_ENABLE */
-
 static int stream_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp, 
     uint8_t endpNumber, 
     cy_en_usb_endp_dir_t dir)
@@ -2453,65 +2384,6 @@ Cy_USB_AppSetupEndpDmaParamsSs (cy_stc_usb_app_ctxt_t *pUsbApp,
             DBG_APP_INFO("channel created succ for EP 0x%x dir:%d\r\n", endpNumber, dir);
         }
     }
-
-#if CY_AUDIO_ENABLE
-    /* Handle UAC streaming endpoint. */
-    if ((endpNumber == UAC_IN_ENDPOINT) && (dir != 0)) {
-        if (pUsbApp->pPDMToUsbChn != NULL) {
-            DBG_APP_ERR("ISOC-IN channel already created\r\n");
-            return;
-        }
-
-        dmaConfig.size         = UAC_XFER_BUF_SIZE;                       /* DMA Buffer size in bytes */
-        dmaConfig.count        = PDM_APP_BUFFER_CNT;        /* DMA Buffer Count */
-        dmaConfig.prodHdrSize  = 0;                         /* No header being added. */
-        dmaConfig.prodBufSize  = UAC_XFER_BUF_SIZE;
-        dmaConfig.eventEnable  = 0;
-        dmaConfig.intrEnable   = 0x3;
-        dmaConfig.bufferMode   = false;                     /* DMA buffer mode disabled */
-        dmaConfig.chType       = CY_HBDMA_TYPE_MEM_TO_IP;   /* DMA Channel type: from MEM to USB EG IP. */
-        dmaConfig.prodSckCount = 1;                         /* No. of producer sockets */
-        dmaConfig.prodSck[0]   = CY_HBDMA_VIRT_SOCKET_WR;
-        dmaConfig.prodSck[1]   = (cy_hbdma_socket_id_t)0;   /* Producer Socket ID: None */
-        dmaConfig.consSckCount = 1;                         /* No. of consumer Sockets */
-        dmaConfig.consSck[0]   = (cy_hbdma_socket_id_t)(CY_HBDMA_USBEG_SOCKET_00 + endpNumber);
-        dmaConfig.consSck[1]   = (cy_hbdma_socket_id_t)0;   /* Consumer Socket ID: None */
-        dmaConfig.cb           = Cy_UAC_HbDmaCb;              /* HB-DMA callback */
-        dmaConfig.userCtx      = (void *)(pUsbApp);         /* Pass the application context as user context. */
-
-        mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
-                &(pUsbApp->endpInDma[endpNumber].hbDmaChannel),
-                &dmaConfig);
-        if (mgrStat != CY_HBDMA_MGR_SUCCESS) {
-            DBG_APP_ERR("ISOCIN channel create failed 0x%x\r\n", mgrStat);
-            return;
-        }
-
-        /* Store the pointer to the DMA channel. */
-        pUsbApp->pPDMToUsbChn = &(pUsbApp->endpInDma[endpNumber].hbDmaChannel);
-
-        /* Get the list of DMA buffers to be used for PDM to USB transfers. */
-        mgrStat = Cy_HBDma_Channel_GetBufferInfo(pUsbApp->pPDMToUsbChn, pUsbApp->pPDMRxBuffer, PDM_APP_BUFFER_CNT);
-        if (mgrStat != CY_HBDMA_MGR_SUCCESS)
-        {
-            DBG_APP_ERR("Get Buffer INFO failed 0x%x\r\n", mgrStat);
-            return;
-        }
-
-        pUsbApp->pdmRxBufIndex      = 0;
-        pUsbApp->pdmRxFreeBufCount  = PDM_APP_BUFFER_CNT;
-        pUsbApp->nxtAudioTxBufIndex = 0;
-        pUsbApp->pdmInXferPending   = false;
-
-        DBG_APP_INFO("HBDMA ISOCIN endpNum:%x ChnCreate status: %x\r\n", endpNumber, mgrStat);
-
-        if (pUsbApp->devSpeed > CY_USBD_USB_DEV_HS) {
-            /* Enable the channel for data transfer. */
-            mgrStat = Cy_HBDma_Channel_Enable(pUsbApp->pPDMToUsbChn, 0);
-            DBG_APP_INFO("HBDMA PDM to USB channel enable status: %x\r\n", mgrStat);
-        }
-    }
-#endif /* CY_AUDIO_ENABLE */
 
 } /* end of function  */
 
@@ -3385,12 +3257,7 @@ void Cy_USB_AppSetIntfCallback(void *pAppCtxt, cy_stc_usb_usbd_ctxt_t *pUsbdCtxt
     pSetupReq  = &(pUsbdCtxt->setupReq);
     intfNum    = pSetupReq->wIndex;
     altSetting = pSetupReq->wValue;
-#if CY_AUDIO_ENABLE
-    if (intfNum == UAC_STREAM_INTF_NUM) {
-        Cy_UAC_AppSetIntfHandler((cy_stc_usb_app_ctxt_t *)pAppCtxt, altSetting);
-        return;
-    }
-#endif /* CY_AUDIO_ENABLE */
+    
     /* Interface does not support multiple alternate settings: Stall the SET_INTERFACE request. */
     DBG_APP_INFO("SetIntf(%d) on interface %d: Stalled\r\n", altSetting, intfNum);
     Cy_USB_USBD_EndpSetClearStall(pUsbdCtxt, 0x00, CY_USB_ENDP_DIR_IN, true);
