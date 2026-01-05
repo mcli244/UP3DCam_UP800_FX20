@@ -1007,6 +1007,8 @@ void Cy_UVC_AppDeviceTaskHandler(void *pTaskParam)
     memcpy (cy_uvc_probectrl_HS_VGA, cy_uvc_probectrl_HS_VGA_, sizeof(cy_uvc_probectrl_HS_VGA_));
     memcpy (cy_uvc_header, cy_uvc_header_, sizeof(cy_uvc_header_));
 
+    Cy_USB_I2CInit ();
+    
 #if FPGA_ENABLE
     Cy_FPGAConfigPins(pAppCtxt,FPGA_CONFIG_MODE);
     Cy_QSPI_Start(pAppCtxt,&HBW_BufMgr);
@@ -2059,12 +2061,13 @@ static int debug_cmd_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
         mgrStat = Cy_HBDma_Channel_Create(pUsbApp->pUsbdCtxt->pHBDmaMgr,
             &(pUsbApp->endpInDma[endpNumber].hbDmaChannel),
             &dmaConfig);
-        
+        #if FPGA_ENABLE
         glDebugRspBuffer = (uint8_t *)Cy_HBDma_BufMgr_Alloc (&HBW_BufMgr, 1024);
         if (glDebugRspBuffer == NULL)
         {
             DBG_APP_ERR("Failed to allocate memory for debug buffer\r\n");
         }
+        #endif
 
     } else{
         pUsbApp->debugCmdOutEpNum = endpNumber;

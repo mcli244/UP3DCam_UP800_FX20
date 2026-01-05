@@ -25,6 +25,7 @@
 *******************************************************************************/
 
 
+#if 0
 #include "cy_pdl.h"
 #include "cy_debug.h"
 #include "cy_usb_i2c.h"
@@ -206,7 +207,9 @@ cy_en_scb_i2c_status_t Cy_I2C_Read (uint16_t slaveAddress,uint16_t registerAddre
     status = Cy_I2C_MasterWrite(SCB0, slaveAddress, mem_addr_buf, addressWidth, true);
     if(status ==  CY_SCB_I2C_SUCCESS)
         status = Cy_I2C_MasterRead(SCB0, slaveAddress, data, dataWidth, true);
-   return status;
+
+    DBG_APP_INFO("Cy_I2C_Read [Slave=0x%x, RegAddr=0x%x, Data=0x%x addressWidth:%d dataWidth:%d]\r\n", slaveAddress, registerAddress, data, addressWidth, dataWidth);
+    return status;
 } //End of Cy_I2C_Read()
 
 /*****************************************************************************
@@ -241,7 +244,7 @@ cy_en_scb_i2c_status_t Cy_I2C_Write (uint16_t slaveAddress,uint16_t registerAddr
     int i = 0 , data_size = 0;
     cy_en_scb_i2c_status_t  status = CY_SCB_I2C_SUCCESS;
 
-    DBG_APP_INFO("Cy_USB_I2CWrite [Slave=0x%x, RegAddr=0x%x, Data=0x%x]\r\n", slaveAddress, registerAddress, data);
+    DBG_APP_INFO("Cy_I2C_Write [Slave=0x%x, RegAddr=0x%x, Data=0x%x addressWidth:%d dataWidth:%d]\r\n", slaveAddress, registerAddress, data, addressWidth, dataWidth);
 
     memset(scb0_i2c_buffer, 0, sizeof(scb0_i2c_buffer));
     if(2 == addressWidth) {
@@ -449,3 +452,65 @@ void Cy_USB_I2CInit (void)
 
 } //End of Cy_USB_I2CInit()
 
+
+#else
+
+
+
+#include "cy_pdl.h"
+#include "cy_debug.h"
+#include "cy_usb_i2c.h"
+#include "i2c.h"
+
+#define I2C_BUFF_SIZE 64
+uint8_t i2c_buffer[I2C_BUFF_SIZE];
+
+cy_en_scb_i2c_status_t Cy_I2C_Read (uint16_t slaveAddress,uint16_t registerAddress,
+                    uint8_t *data,
+                    uint8_t addressWidth,
+                    uint8_t dataWidth)
+{
+    int ret = 0;
+
+    DBG_APP_INFO("Cy_I2C_Read [Slave=0x%x, RegAddr=0x%x, Data=0x%x addressWidth:%d dataWidth:%d]\r\n", slaveAddress, registerAddress, data, addressWidth, dataWidth);
+    if(addressWidth == 2){
+        i2c_buffer[0] = (uint8_t)(registerAddress >> 8);
+        i2c_buffer[1] = (uint8_t)(registerAddress & 0xFF);
+    } else {
+        i2c_buffer[0] = (uint8_t)(registerAddress & 0xFF);
+    }
+    ret = I2C1_Write(slaveAddress, &i2c_buffer[0], addressWidth);
+    if(ret != CY_SCB_I2C_SUCCESS){
+        return ret;
+    }
+
+    return I2C1_Read(slaveAddress, data, dataWidth);
+} 
+
+cy_en_scb_i2c_status_t Cy_I2C_Write (uint16_t slaveAddress,uint16_t registerAddress,
+                    uint8_t data,
+                    uint8_t addressWidth,
+                    uint8_t dataWidth)
+{
+    DBG_APP_INFO("Cy_I2C_Write [Slave=0x%x, RegAddr=0x%x, Data=0x%x addressWidth:%d dataWidth:%d]\r\n", slaveAddress, registerAddress, data, addressWidth, dataWidth);
+
+    if(addressWidth == 2){
+        i2c_buffer[0] = (uint8_t)(registerAddress >> 8);
+        i2c_buffer[1] = (uint8_t)(registerAddress & 0xFF);
+        i2c_buffer[2] = data;
+    } else {
+        i2c_buffer[0] = (uint8_t)(registerAddress & 0xFF);
+        i2c_buffer[1] = data;
+    }
+    return I2C1_Write(slaveAddress, &i2c_buffer[0], addressWidth + dataWidth);
+} //End of Cy_I2C_Write()
+
+void Cy_USB_I2CInit (void)
+{
+    DBG_APP_INFO("Cy_USB_I2CInit\r\n");
+    I2C_Init();
+} //End of Cy_USB_I2CInit()
+
+
+
+#endif
