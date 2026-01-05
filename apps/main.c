@@ -45,6 +45,7 @@
 #include "cybsp.h"
 #include "cy_gpif_header_lvds.h"
 #include "cy_usb_fpga.h"
+#include "pwm.h"
 
 /* Global variables associated with High BandWidth DMA setup. */
 cy_stc_hbdma_context_t HBW_DrvCtxt;     /* High BandWidth DMA driver context. */
@@ -1247,6 +1248,9 @@ int main (void)
     /* Initialize the USBD layer */
     Cy_USB_USBD_Init(&appCtxt, &usbdCtxt, pCpuDmacBase, &hsCalCtxt, &ssCalCtxt, &HBW_MgrCtxt);
     DBG_APP_INFO("USBD_Init done\r\n");
+
+    PWM_Init();
+    PWM_Test();
 
     /* Specify that DMA clock should be set to 240 MHz once USB 3.x connection is active. */
     Cy_USBD_SetDmaClkFreq(&usbdCtxt, CY_HBDMA_CLK_240_MHZ);
