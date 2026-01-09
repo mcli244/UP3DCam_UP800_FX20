@@ -43,6 +43,9 @@
 #include "cy_usb_i2c.h"
 #include "cy_usb_qspi.h"
 #include "cy_usb_fpga.h"
+#include "utils.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 /* Buffer counter for different resolution */
 uint16_t cy_uvc_commitLength = 0, cy_uvc_buffer_counter = 1;
@@ -73,42 +76,27 @@ extern bool glIsLVDSLink1TrainingDone;
 extern cy_stc_hbdma_buf_mgr_t HBW_BufMgr;
 #endif
 
-#include <ctype.h>
-#include <stdio.h>
-#include <string.h>
 
-void hexdump(const char *prefix ,const void *data, size_t size) {
-    const unsigned char *p = (const unsigned char *)data;
-    char line[512]; 
-    size_t i, j;
+#define I2C_TRANSFER_DIR_READ		0
+#define I2C_TRANSFER_DIR_WRITE		1
 
-    for (i = 0; i < size; i += 16) {
-        char *ptr = line;
-		if(prefix)	
-			ptr += sprintf(ptr, "%s ", prefix);
-		ptr += sprintf(ptr, "%08x  ", i);
-        for (j = 0; j < 16; j++) {
-            if (i + j < size)
-                ptr += sprintf(ptr, "%02x ", p[i + j]);
-            else
-                ptr += sprintf(ptr, "   ");
-            if (j == 7)
-                ptr += sprintf(ptr, " ");
-        }
+#define I2C_ACK						(0xAA)
+#define I2C_ACK_ERR					(0x01)
+#define I2C_HEAD_LEN				(6)//1B R/W/ACK = 1B addr + 2B reg + 2B data len
+struct i2c_msg
+{
+	uint8_t rw;
+	uint8_t ack;
+	uint8_t addr;
+	uint8_t reg_h;
+	uint8_t reg_l;
+	uint8_t dlen_h;
+	uint8_t dlen_l;
+	uint8_t data;
+};
 
-        ptr += sprintf(ptr, " |");
-        for (j = 0; j < 16 && i + j < size; j++) {
-            unsigned char c = p[i + j];
-            *ptr++ = isprint(c) ? c : '.';
-        }
-        *ptr++ = '|';
-		*ptr++ = '\r';
-        *ptr++ = '\n';
-        *ptr = '\0';
+uint8_t         *glDebugRspBuffer; 
 
-		DBG_APP_INFO("%s", line);
-    }
-}
 
 /*****************************************************************************
 * Function Name: Cy_UVC_AppStart
@@ -1166,6 +1154,60 @@ void Cy_UVC_AppDeviceTaskHandler(void *pTaskParam)
     }
 }
 
+void CmdProTaskHandler(void *pTaskParam)
+{
+    cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)pTaskParam;
+    cy_stc_hbdma_buff_status_t buf;
+    cy_en_hbdma_mgr_status_t status;
+    static int cnt = 1;
+    DBG_APP_INFO("CmdProTaskHandler started\r\n");
+
+    for(;;)
+    {
+        if(xSemaphoreTake(pAppCtxt->CmdProSem, pdMS_TO_TICKS(100)) == pdTRUE)
+        {
+            hexdump("buffer", pAppCtxt->CmdBuffer, pAppCtxt->CmdBuffeDataLength);
+            // TODO: lxj HOST --> FX20 ---> I2C ---> FPGA
+            DBG_APP_INFO("### Waning Do noting TODO: lxj HOST --> FX20 ---> I2C ---> FPGA\r\n");
+            struct i2c_msg* msg = (struct i2c_msg*)pAppCtxt->CmdBuffer;
+            DBG_APP_INFO("rw:%s addr:0x%x reg:0x%x dat_len:%d\r\n", 
+                (msg->rw == I2C_TRANSFER_DIR_READ) ? "R":"W", msg->addr, msg->reg_h<<8|msg->reg_l, msg->dlen_h<<8|msg->dlen_l);
+            if(msg->rw == I2C_TRANSFER_DIR_READ)
+            {
+                // apiRetStatus = sensor_read (msg->addr,msg->reg_h,msg->reg_l,(((uint16_t)msg->dlen_h << 8) | msg->dlen_l),&msg->data);
+            }
+            else /* i2c write */
+            {
+                // apiRetStatus = sensor_write(msg->addr,msg->reg_h,msg->reg_l,(((uint16_t)msg->dlen_h << 8) | msg->dlen_l),&msg->data);
+            }
+            msg->ack = I2C_ACK;
+
+            status = Cy_HBDma_Channel_GetBuffer(pAppCtxt->HDebugCmdInChannel, &buf);
+            if(status != CY_HBDMA_MGR_SUCCESS){
+                DBG_APP_ERR("CmdProTaskHandler CommitBuffer Error\r\n");
+            }else{
+                DBG_APP_INFO("CmdProTaskHandler CommitBuffer Success buf.count:%d buf.size:%d\r\n", buf.count, buf.size);
+                if(buf.size <= 0){
+                    DBG_APP_ERR("CmdProTaskHandler CommitBuffer Error buf.size is zero\r\n");
+                }else{
+                    // sprintf((char *)buf.pBuffer, "CmdProTaskHandler CommitBuffer Success cnt:%d\r\n", cnt++);
+                    // buf.count = strlen((char *)buf.pBuffer);
+                    memcpy(buf.pBuffer, pAppCtxt->CmdBuffer, pAppCtxt->CmdBuffeDataLength);
+                    buf.count = pAppCtxt->CmdBuffeDataLength;
+                    buf.status    = 0;
+                    status = Cy_HBDma_Channel_CommitBuffer(pAppCtxt->HDebugCmdInChannel, &buf);
+                    if(status != CY_HBDMA_MGR_SUCCESS)
+                    {
+                        DBG_APP_ERR("Cy_debug_cmd_HbDmaCb CommitBuffer Error\r\n");
+                    }else{
+                        DBG_APP_INFO("Cy_debug_cmd_HbDmaCb CommitBuffer Success buf.count:%d\r\n", buf.count);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /***********************************************************************************************
 * Function Name: Cy_USB_PrintFpsCb
 **************************************************************************************************
@@ -1378,6 +1420,27 @@ void Cy_USB_AppInit(cy_stc_usb_app_ctxt_t *pAppCtxt,
             DBG_APP_ERR("TaskcreateFail\r\n");
             return;
         }
+
+        status = xTaskCreate(CmdProTaskHandler, "CmdProcessTask", 2048,
+                             (void *)pAppCtxt, 5, &(pAppCtxt->CmdProtaskHandle));
+        if (status != pdPASS)
+        {
+            DBG_APP_ERR("TaskcreateFail\r\n");
+            return;
+        }
+
+        pAppCtxt->CmdProSem = xSemaphoreCreateBinary();
+        if (pAppCtxt->CmdProSem == NULL) {
+            DBG_APP_ERR("CmdProSem Create Fail\r\n");
+            return;
+        }
+
+        pAppCtxt->CmdBuffer = pvPortMalloc(1024);
+        if (pAppCtxt->CmdBuffer == NULL) {
+            DBG_APP_ERR("CmdBuffer malloc Fail\r\n");
+            return;
+        }
+        pAppCtxt->CmdBufferSize = 1024;
 
         pAppCtxt->vbusDebounceTimer = xTimerCreate("VbusDebounceTimer", 200, pdFALSE,
                 (void *)pAppCtxt, Cy_USB_VbusDebounceTimerCb);
@@ -1757,32 +1820,16 @@ void Cy_UVC_HbDmaCb(
 
 } /* end of function  */
 
-#define I2C_TRANSFER_DIR_READ		0
-#define I2C_TRANSFER_DIR_WRITE		1
-
-#define I2C_ACK						(0xAA)
-#define I2C_ACK_ERR					(0x01)
-#define I2C_HEAD_LEN				(6)//1B R/W/ACK = 1B addr + 2B reg + 2B data len
-struct i2c_msg
-{
-	uint8_t rw;
-	uint8_t ack;
-	uint8_t addr;
-	uint8_t reg_h;
-	uint8_t reg_l;
-	uint8_t dlen_h;
-	uint8_t dlen_l;
-	uint8_t data;
-};
-
-uint8_t         *glDebugRspBuffer; 
-
 void Cy_debug_cmd_HbDmaCb(
         cy_stc_hbdma_channel_t *handle,
         cy_en_hbdma_cb_type_t type,
         cy_stc_hbdma_buff_status_t *pbufStat,
         void *userCtx)
 {
+    cy_en_hbdma_mgr_status_t hbDmaStatus;
+    cy_stc_hbdma_buff_status_t bufStatus;
+    static int cnt = 0;
+
     cy_stc_usb_app_ctxt_t *pAppCtxt = (cy_stc_usb_app_ctxt_t *)userCtx;
 
     DBG_APP_INFO("### Debug Cmd DMA Callback Invoked type:%d\r\n", type);
@@ -1790,61 +1837,27 @@ void Cy_debug_cmd_HbDmaCb(
     {
     case CY_HBDMA_CB_XFER_CPLT:              /**< Transfer completed. */
         break;
-    case CY_HBDMA_CB_PROD_EVENT:             /**< Buffer received from producer. */
+    case CY_HBDMA_CB_PROD_EVENT:   // HOST --> FX20     EP4(OUT)
         DBG_APP_INFO("### Debug Cmd DMA Produce Event\r\n");
-        cy_en_hbdma_mgr_status_t hbDmaStatus;
-        cy_stc_hbdma_buff_status_t bufStatus;
+        
         hbDmaStatus = Cy_HBDma_Channel_GetBuffer(handle, &bufStatus);
-        if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS)
-        {
+        if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS) {
             DBG_APP_ERR("Cy_debug_cmd_HbDmaCb GetBuffer Error\r\n");
         }else{
             DBG_APP_INFO("Cy_debug_cmd_HbDmaCb GetBuffer Success bufStatus.count:%d\r\n", bufStatus.count);
-            hexdump("buffer", bufStatus.pBuffer, bufStatus.count);
-            // TODO: lxj HOST --> FX20 ---> I2C ---> FPGA
-            DBG_APP_INFO("### Waning Do noting TODO: lxj HOST --> FX20 ---> I2C ---> FPGA\r\n");
-            struct i2c_msg* msg = (struct i2c_msg*)bufStatus.pBuffer;
-            DBG_APP_INFO("rw:%s addr:0x%x reg:0x%x dat_len:%d\r\n", 
-                (msg->rw == I2C_TRANSFER_DIR_READ) ? "R":"W", msg->addr, msg->reg_h<<8|msg->reg_l, msg->dlen_h<<8|msg->dlen_l);
-            if(msg->rw == I2C_TRANSFER_DIR_READ)
-            {
-                // apiRetStatus = sensor_read (msg->addr,msg->reg_h,msg->reg_l,(((uint16_t)msg->dlen_h << 8) | msg->dlen_l),&msg->data);
-            }
-            else /* i2c write */
-            {
-                // apiRetStatus = sensor_write(msg->addr,msg->reg_h,msg->reg_l,(((uint16_t)msg->dlen_h << 8) | msg->dlen_l),&msg->data);
-            }
-            msg->ack = I2C_ACK;
-        }
-        
-        memcpy(glDebugRspBuffer, bufStatus.pBuffer, bufStatus.count);
-
-        hbDmaStatus = Cy_HBDma_Channel_DiscardBuffer(handle, &bufStatus); 
-        if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS)
-        {
-            DBG_APP_ERR("Cy_debug_cmd_HbDmaCb DiscardBuffer Error\r\n");
-        }else{
-            DBG_APP_INFO("Cy_debug_cmd_HbDmaCb DiscardBuffer Success bufStatus.count:%d\r\n", bufStatus.count);
-
-            // response back to host
-            Cy_HBDma_Channel_WaitForSendCplt(pAppCtxt->HDebugCmdInChannel, pAppCtxt->debugCmdInEpNum);
-
-            // Cy_HBDma_Channel_GetBuffer(pAppCtxt->HDebugCmdInChannel, &bufStatus);
-            bufStatus.pBuffer   = glDebugRspBuffer;
-            bufStatus.count     = bufStatus.count;
-            bufStatus.status    = 0;
-            hbDmaStatus = Cy_HBDma_Channel_CommitBuffer(pAppCtxt->HDebugCmdInChannel, &bufStatus);
-            if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS)
-            {
-                DBG_APP_ERR("Cy_debug_cmd_HbDmaCb CommitBuffer Error\r\n");
+            memcpy(pAppCtxt->CmdBuffer, bufStatus.pBuffer, bufStatus.count);
+            pAppCtxt->CmdBuffeDataLength = bufStatus.count;
+            hbDmaStatus = Cy_HBDma_Channel_DiscardBuffer(handle, &bufStatus); 
+            if(hbDmaStatus != CY_HBDMA_MGR_SUCCESS){
+                DBG_APP_ERR("Cy_debug_cmd_HbDmaCb DiscardBuffer Error\r\n");
             }else{
-                DBG_APP_INFO("Cy_debug_cmd_HbDmaCb CommitBuffer Success bufStatus.count:%d\r\n", bufStatus.count);
+                // TODO: send QueueueMsg to I2C task to process the command
+                xSemaphoreGive(pAppCtxt->CmdProSem);
             }
-
-
         }
         break;
-    case CY_HBDMA_CB_CONS_EVENT:             /**< Buffer drained by the consumer. */
+    case CY_HBDMA_CB_CONS_EVENT:    // FX20 --> HOST     EP4(IN)
+        DBG_APP_INFO("### Debug Cmd DMA Consume Event\r\n");
         break;
     case CY_HBDMA_CB_ERROR:                  /**< DMA transfer error raised by the adapter. */
         break;
@@ -1854,12 +1867,6 @@ void Cy_debug_cmd_HbDmaCb(
     default:
         break;
     }
-
-
-    if(pbufStat != NULL)
-        DBG_APP_INFO("Cy_debug_cmd_HbDmaCb type=%d pbufStat->count:%d\r\n", type, pbufStat->count);
-    else
-        DBG_APP_INFO("Cy_debug_cmd_HbDmaCb type=%d pbufStat is NULL\r\n", type);
 
     if (type == CY_HBDMA_CB_PROD_EVENT)
     {
@@ -2087,7 +2094,7 @@ static int debug_cmd_dma_init(cy_stc_usb_app_ctxt_t *pUsbApp,
         dmaConfig.consSck[0]   = (cy_hbdma_socket_id_t)CY_HBDMA_VIRT_SOCKET_RD;  
         dmaConfig.consSck[1]   = (cy_hbdma_socket_id_t)0;
         dmaConfig.size         = 1024;    
-        dmaConfig.count        = 4;   
+        dmaConfig.count        = 1;   
         dmaConfig.prodBufSize  = dmaConfig.size;
         dmaConfig.bufferMode   = true;                                              /* Count transfers in number of buffers. */
         dmaConfig.eventEnable  = 0;                                                 /* Event signalling disabled. */

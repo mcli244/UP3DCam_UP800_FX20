@@ -31,6 +31,7 @@
 #include "cy_debug.h"
 #include "cy_usbhs_dw_wrapper.h"
 #include "cy_usb_uvc_device.h"
+#include "semphr.h"
 
 #if defined(__cplusplus)
 extern "C" {
@@ -206,6 +207,13 @@ struct cy_stc_usb_app_ctxt_
     /* Global Task handles */
     TaskHandle_t uvcDevicetaskHandle;           /** UVC application task. */
     QueueHandle_t uvcMsgQueue;                  /** Message queue used to send messages to the UVC task. */
+
+    /* Cmd Process Task Handles*/
+    TaskHandle_t CmdProtaskHandle;           /** UVC application task. */
+    SemaphoreHandle_t CmdProSem;
+    uint8_t *CmdBuffer;
+    uint32_t CmdBufferSize;                 
+    uint32_t CmdBuffeDataLength;
 
     bool isLpmEnabled;                          /** Whether LPM transitions are enabled. */
     uint32_t lpmEnableTime;                     /** Timestamp at which LPM should be re-enabled. */

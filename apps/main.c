@@ -1198,6 +1198,13 @@ static void Cy_DebugEnable(void)
 #endif /* DEBUG_INFRA_EN */
 }
 
+void user_hw_init(void)
+{
+    PWM_Init();
+    PWM_Test();
+    timer_test();
+}
+
 /*****************************************************************************
 * Function Name: main
 ******************************************************************************
@@ -1244,16 +1251,9 @@ int main (void)
 
     /* Initialize the HbDma IP and DMA Manager */
     Cy_InitHbDma();
-    DBG_APP_INFO("InitHbDma done\r\n");
 
     /* Initialize the USBD layer */
     Cy_USB_USBD_Init(&appCtxt, &usbdCtxt, pCpuDmacBase, &hsCalCtxt, &ssCalCtxt, &HBW_MgrCtxt);
-    DBG_APP_INFO("USBD_Init done\r\n");
-
-    PWM_Init();
-    PWM_Test();
-    
-    timer_test();
 
     /* Specify that DMA clock should be set to 240 MHz once USB 3.x connection is active. */
     Cy_USBD_SetDmaClkFreq(&usbdCtxt, CY_HBDMA_CLK_240_MHZ);
@@ -1266,6 +1266,8 @@ int main (void)
 
     /* Register USB descriptors with the stack. */
     CyApp_RegisterUsbDescriptors(&appCtxt, CY_USBD_USB_DEV_SS_GEN1);
+
+    user_hw_init();
 
     /* Invokes scheduler: Not expected to return. */
     vTaskStartScheduler();
