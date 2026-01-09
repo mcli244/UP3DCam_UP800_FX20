@@ -120,7 +120,7 @@ DEFINES= \
         DEBUG_INFRA_EN=1 \
         FREERTOS_ENABLE=1 \
         USB3_LPM_ENABLE=0 \
-        USBFS_LOGS_ENABLE=0
+        USBFS_LOGS_ENABLE=1
 
 # Select softfp or hardfp floating point. Default is softfp.
 # Conditionally append BLOAD_ENABLE=1 if BLENABLE is set to yes
